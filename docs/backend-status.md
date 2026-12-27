@@ -15,6 +15,7 @@ Project ref: `fuykgtfnbimjxdgqjlya`
 - `20261228170000_attach_razorpay_order_securely`
 - `20261228173000_branch_availability_lookup`
 - `20261228173500_harden_availability_rpc`
+- `20261228180000_booking_cancellation_command`
 
 ## Current schema
 19 public tables are present. RLS is enabled on every public application table. Public read access is limited to active catalogue content; customer, salon-member and platform-operator reads are tenant-scoped. Operational mutations are intentionally not granted directly to mobile/browser clients.
@@ -25,6 +26,7 @@ Project ref: `fuykgtfnbimjxdgqjlya`
 - Phone OTP request/verification adapter using Supabase Auth.
 - RLS-scoped salon and service catalogue query functions.
 - Branch availability query adapter for customer booking discovery.
+- Authenticated booking cancellation adapter with audited status transition.
 - Source audit documenting the legacy Firebase integration and risks.
 
 ## Booking engine audit
@@ -73,6 +75,14 @@ Project ref: `fuykgtfnbimjxdgqjlya`
 - Queries use the publishable client and existing public-read RLS policies. No new privileges, schema changes, payment actions, or service-role client access were added.
 - Verified the corresponding relational joins and table references against the live schema. The new Supabase project currently has zero salons, branches, services, staff, and reviews, so populated-result behavior cannot yet be exercised.
 - Code committed on `chore/platform-foundation`; it has not yet been typechecked or connected to the customer app.
+
+## Booking cancellation command applied
+- Added cancellation metadata columns to bookings: timestamp, actor user ID and optional reason.
+- Added `private.cancel_booking` as a fixed-search-path SECURITY DEFINER transaction command. It derives the actor from `auth.uid()`, locks the booking row, and allows only the booking customer or an active salon owner/manager to cancel.
+- Customers may cancel pending-payment or confirmed bookings only before the appointment starts. Active salon owners/managers may cancel pending-payment or confirmed bookings. Repeated cancellation is idempotent and does not create duplicate audit events.
+- Writes `booking.cancelled` to `audit_logs` in the same transaction; no direct table mutation privileges are granted to clients. The public RPC wrapper is SECURITY INVOKER and authenticated-only.
+- Supabase security advisor returned no lints; function grants verified (anon denied, authenticated allowed). Live role-based invocation tests remain outstanding because no test users/bookings are seeded.
+- Cancellation policy fees, refund handling and customer-facing cutoff windows are intentionally not invented. This command changes booking status only; it does not initiate or promise a refund.
 
 ## Not yet production-ready
 - SMS provider configuration and delivery testing.
