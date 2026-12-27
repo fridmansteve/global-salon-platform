@@ -105,7 +105,7 @@ Deno.serve(async (req: Request) => {
       amount,
       currency: payment.currency.trim(),
       receipt: payment.payment_id,
-      notes: { payment_id: payment.payment_id, booking_id: payment.booking_id },
+      notes: { payment_id: payment.payment_id, booking_id: body.booking_id },
     }),
   });
 
