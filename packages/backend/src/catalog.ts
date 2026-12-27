@@ -8,6 +8,14 @@ export type SalonDiscoveryFilters = {
   pageSize?: number;
 };
 
+export type BranchAvailabilitySlot = {
+  staff_id: string;
+  starts_at: string;
+  ends_at: string;
+  duration_minutes: number;
+  timezone: string;
+};
+
 function normalizeText(value: string | undefined): string | undefined {
   const normalized = value?.trim().replace(/[%,_]/g, "");
   return normalized || undefined;
@@ -118,7 +126,6 @@ export async function listActiveServices(salonId: string) {
   return data ?? [];
 }
 
-
 export async function listActiveServiceCategories() {
   const { data, error } = await getMobileSupabase()
     .from("service_categories")
@@ -129,6 +136,42 @@ export async function listActiveServiceCategories() {
 
   if (error) throw new Error(error.message);
   return data ?? [];
+}
+
+/**
+ * Returns bookable 15-minute start times in the branch's local timezone.
+ * Pass staffId to constrain results to one stylist; omit it to discover
+ * availability across all qualified active/bookable stylists.
+ *
+ * Availability is a read-time snapshot only. create_booking revalidates the
+ * requested time atomically and remains the source of truth.
+ */
+export async function getBranchAvailability(input: {
+  branchId: string;
+  serviceIds: string[];
+  localDate: string;
+  staffId?: string;
+}): Promise<BranchAvailabilitySlot[]> {
+  if (!input.branchId) throw new Error("A branch is required.");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.localDate)) {
+    throw new Error("localDate must use YYYY-MM-DD.");
+  }
+  if (input.serviceIds.length < 1 || input.serviceIds.length > 10) {
+    throw new Error("Select between 1 and 10 services.");
+  }
+  if (new Set(input.serviceIds).size !== input.serviceIds.length) {
+    throw new Error("Service IDs must be unique.");
+  }
+
+  const { data, error } = await getMobileSupabase().rpc("get_branch_availability", {
+    p_branch_id: input.branchId,
+    p_service_ids: input.serviceIds,
+    p_local_date: input.localDate,
+    p_staff_id: input.staffId ?? null,
+  });
+
+  if (error) throw new Error(error.message);
+  return (data ?? []) as BranchAvailabilitySlot[];
 }
 
 /**
