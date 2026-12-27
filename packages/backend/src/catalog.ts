@@ -76,8 +76,14 @@ export async function listSalonDiscovery(filters: SalonDiscoveryFilters = {}) {
 }
 
 export async function listActiveSalons() {
-  const { items } = await listSalonDiscovery({ page: 1, pageSize: 50 });
-  return items;
+  const { data, error } = await getMobileSupabase()
+    .from("salons")
+    .select("id, display_name, slug, description, default_currency")
+    .eq("status", "active")
+    .order("display_name");
+
+  if (error) throw new Error(error.message);
+  return data ?? [];
 }
 
 export async function listActiveBranches(salonIds: string[], city?: string, locality?: string) {
