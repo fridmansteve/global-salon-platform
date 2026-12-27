@@ -34,9 +34,17 @@ Project ref: `fuykgtfnbimjxdgqjlya`
 - Verified the column and function exist with SECURITY DEFINER; no pending-payment bookings existed at verification time.
 - A trusted scheduled worker/cron invocation is still required. The expiry function is not automatically scheduled, and booking creation must set a server-defined deadline.
 
+## Authenticated booking command applied
+- Added `public.create_booking` as a SECURITY DEFINER transaction boundary with a fixed search path; execution is granted to authenticated users and revoked from anon/public.
+- Derives customer identity from `auth.uid()`; validates active salon/branch, active bookable staff, service ownership/currency, staff-service assignments, future booking window and branch-local business hours.
+- Calculates duration and subtotal from database catalogue rows; creates booking and immutable service snapshots atomically; sets a ten-minute hold deadline.
+- Includes request fingerprinting and same-key replay behavior; a reused key with a different request is rejected.
+- Verified anon cannot execute, authenticated can execute, and the function has SECURITY DEFINER with fixed search_path. The unauthenticated guard check returned without an unexpected-success exception.
+- Not yet tested with an authenticated seeded salon/customer, concurrent requests, or a mobile client. No live bookings should be enabled yet.
+
 ## Not yet production-ready
 - SMS provider configuration and delivery testing.
-- Server-authoritative booking creation, availability holds and cancellation.
+- Server-authoritative booking creation and cancellation policy workflow.
 - Payment order creation, signature verification and webhook reconciliation.
 - Check-in OTP generation, hashing, expiry, attempt limits and verification workflow.
 - Partner write APIs and platform-admin command APIs.
