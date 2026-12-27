@@ -200,19 +200,15 @@ export async function getSalonDetails(slug: string) {
   const staffIds = (staffResult.data ?? []).map((member) => member.id);
 
   const [hoursResult, staffServicesResult] = await Promise.all([
-    branchIds.length
-      ? supabase
-          .from("branch_business_hours")
-          .select("id, branch_id, weekday, opens_at, closes_at, is_closed")
-          .in("branch_id", branchIds)
-          .order("weekday")
-      : Promise.resolve({ data: [], error: null }),
-    staffIds.length
-      ? supabase
-          .from("staff_services")
-          .select("staff_id, service_id")
-          .in("staff_id", staffIds)
-      : Promise.resolve({ data: [], error: null }),
+    supabase
+      .from("branch_business_hours")
+      .select("id, branch_id, weekday, opens_at, closes_at, is_closed")
+      .in("branch_id", branchIds)
+      .order("weekday"),
+    supabase
+      .from("staff_services")
+      .select("staff_id, service_id")
+      .in("staff_id", staffIds),
   ]);
 
   if (hoursResult.error) throw new Error(hoursResult.error.message);
