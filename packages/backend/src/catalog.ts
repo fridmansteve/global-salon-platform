@@ -117,3 +117,133 @@ export async function listActiveServices(salonId: string) {
   if (error) throw new Error(error.message);
   return data ?? [];
 }
+
+
+export async function listActiveServiceCategories() {
+  const { data, error } = await getMobileSupabase()
+    .from("service_categories")
+    .select("id, name, slug, sort_order")
+    .eq("is_active", true)
+    .order("sort_order")
+    .order("name");
+
+  if (error) throw new Error(error.message);
+  return data ?? [];
+}
+
+/**
+ * Loads the public customer-facing salon profile by its stable URL slug.
+ * All related records are fetched through the caller's publishable client and
+ * remain subject to the project's public-read RLS policies.
+ */
+export async function getSalonDetails(slug: string) {
+  const normalizedSlug = slug.trim().toLowerCase();
+  if (!normalizedSlug) throw new Error("A salon slug is required.");
+
+  const supabase = getMobileSupabase();
+  const { data: salon, error: salonError } = await supabase
+    .from("salons")
+    .select("id, display_name, slug, description, default_currency, country_code")
+    .eq("slug", normalizedSlug)
+    .eq("status", "active")
+    .maybeSingle();
+
+  if (salonError) throw new Error(salonError.message);
+  if (!salon) return null;
+
+  const [
+    branchesResult,
+    servicesResult,
+    staffResult,
+    reviewsResult,
+    reviewCountResult,
+  ] = await Promise.all([
+    supabase
+      .from("salon_branches")
+      .select("id, salon_id, name, slug, address_line_1, address_line_2, locality, city, region, postal_code, country_code, timezone, currency, latitude, longitude")
+      .eq("salon_id", salon.id)
+      .eq("is_active", true)
+      .order("city")
+      .order("name"),
+    supabase
+      .from("salon_services")
+      .select("id, salon_id, category_id, name, description, duration_minutes, price_minor, currency, category:service_categories(id, name, slug, sort_order)")
+      .eq("salon_id", salon.id)
+      .eq("is_active", true)
+      .order("name"),
+    supabase
+      .from("salon_staff")
+      .select("id, salon_id, display_name, bio, avatar_path, is_bookable")
+      .eq("salon_id", salon.id)
+      .eq("is_active", true)
+      .eq("is_bookable", true)
+      .order("display_name"),
+    supabase
+      .from("reviews")
+      .select("id, rating, body, created_at")
+      .eq("salon_id", salon.id)
+      .eq("moderation_status", "published")
+      .order("created_at", { ascending: false })
+      .limit(10),
+    supabase
+      .from("reviews")
+      .select("id", { count: "exact", head: true })
+      .eq("salon_id", salon.id)
+      .eq("moderation_status", "published"),
+  ]);
+
+  for (const result of [branchesResult, servicesResult, staffResult, reviewsResult, reviewCountResult]) {
+    if (result.error) throw new Error(result.error.message);
+  }
+
+  const branchIds = (branchesResult.data ?? []).map((branch) => branch.id);
+  const staffIds = (staffResult.data ?? []).map((member) => member.id);
+
+  const [hoursResult, staffServicesResult] = await Promise.all([
+    branchIds.length
+      ? supabase
+          .from("branch_business_hours")
+          .select("id, branch_id, weekday, opens_at, closes_at, is_closed")
+          .in("branch_id", branchIds)
+          .order("weekday")
+      : Promise.resolve({ data: [], error: null }),
+    staffIds.length
+      ? supabase
+          .from("staff_services")
+          .select("staff_id, service_id")
+          .in("staff_id", staffIds)
+      : Promise.resolve({ data: [], error: null }),
+  ]);
+
+  if (hoursResult.error) throw new Error(hoursResult.error.message);
+  if (staffServicesResult.error) throw new Error(staffServicesResult.error.message);
+
+  const hoursByBranch = new Map<string, typeof hoursResult.data>();
+  for (const hours of hoursResult.data ?? []) {
+    const current = hoursByBranch.get(hours.branch_id) ?? [];
+    current.push(hours);
+    hoursByBranch.set(hours.branch_id, current);
+  }
+
+  const serviceIdsByStaff = new Map<string, string[]>();
+  for (const assignment of staffServicesResult.data ?? []) {
+    const current = serviceIdsByStaff.get(assignment.staff_id) ?? [];
+    current.push(assignment.service_id);
+    serviceIdsByStaff.set(assignment.staff_id, current);
+  }
+
+  return {
+    salon,
+    branches: (branchesResult.data ?? []).map((branch) => ({
+      ...branch,
+      businessHours: hoursByBranch.get(branch.id) ?? [],
+    })),
+    services: servicesResult.data ?? [],
+    staff: (staffResult.data ?? []).map((member) => ({
+      ...member,
+      serviceIds: serviceIdsByStaff.get(member.id) ?? [],
+    })),
+    reviews: reviewsResult.data ?? [],
+    reviewCount: reviewCountResult.count ?? 0,
+  };
+}
