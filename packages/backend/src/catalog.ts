@@ -1,15 +1,27 @@
 import { getMobileSupabase } from "./mobile";
 
-export async function listActiveSalons(city?: string) {
-  let query = getMobileSupabase()
+export async function listActiveSalons() {
+  const { data, error } = await getMobileSupabase()
     .from("salons")
-    .select("id, display_name, slug, description, default_currency, salon_branches(id, name, city, locality, currency, timezone)")
+    .select("id, display_name, slug, description, default_currency")
     .eq("status", "active")
     .order("display_name");
 
-  if (city?.trim()) {
-    query = query.eq("salon_branches.city", city.trim());
-  }
+  if (error) throw new Error(error.message);
+  return data ?? [];
+}
+
+export async function listActiveBranches(salonIds: string[], city?: string) {
+  if (salonIds.length === 0) return [];
+
+  let query = getMobileSupabase()
+    .from("salon_branches")
+    .select("id, salon_id, name, city, locality, currency, timezone, latitude, longitude")
+    .in("salon_id", salonIds)
+    .eq("is_active", true)
+    .order("name");
+
+  if (city?.trim()) query = query.ilike("city", city.trim());
 
   const { data, error } = await query;
   if (error) throw new Error(error.message);
