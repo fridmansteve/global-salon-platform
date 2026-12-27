@@ -1,6 +1,6 @@
-# Global Salon Platform
+# Deaol — Salon & Wellness Marketplace
 
-A global-ready salon and wellness marketplace. Initial launch market: Bengaluru, India.
+Deaol is a global-ready salon and wellness booking marketplace. Initial launch market: Bengaluru, India. Initial launch market: Bengaluru, India.
 
 ## Product surfaces
 - `apps/customer` — customer mobile app
