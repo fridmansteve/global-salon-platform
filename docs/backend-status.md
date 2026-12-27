@@ -11,6 +11,7 @@ Project ref: `fuykgtfnbimjxdgqjlya`
 - `20261228161000_booking_hold_expiry_foundation`
 - `20261228162500_authenticated_booking_command`
 - `20261228164000_move_booking_command_to_private_schema`
+- `20261228165500_reserve_payment_attempt`
 
 ## Current schema
 19 public tables are present. RLS is enabled on every public application table. Public read access is limited to active catalogue content; customer, salon-member and platform-operator reads are tenant-scoped. Operational mutations are intentionally not granted directly to mobile/browser clients.
@@ -44,6 +45,13 @@ Project ref: `fuykgtfnbimjxdgqjlya`
 - Includes request fingerprinting and same-key replay behavior; a reused key with a different request is rejected.
 - Verified anon cannot execute either function, authenticated can execute, private schema usage is denied to anon, and the public wrapper is SECURITY INVOKER. Supabase security advisors returned no security lints after this change.
 - Deployed `bookings-create` Edge Function with `verify_jwt=true`; it validates the user session and forwards only validated booking fields to the database command. Function is ACTIVE. Not yet tested with an authenticated seeded salon/customer, concurrent requests, or a mobile client. No live bookings should be enabled yet.
+
+## Payment attempt reservation foundation applied
+- Added `private.reserve_payment_attempt`, callable only by `service_role`; anon and authenticated roles have no execute privilege.
+- Locks the owned booking row, requires an active unexpired pending-payment hold, and copies the authoritative total/currency from the booking.
+- Enforces payment idempotency and prevents a second active payment attempt for the same booking.
+- Verified function is SECURITY DEFINER with fixed search path and execute is granted only to service_role.
+- This reserves the local payment record only. Razorpay order creation, provider response persistence, payment signature verification, webhook event deduplication and booking confirmation are not implemented yet.
 
 ## Not yet production-ready
 - SMS provider configuration and delivery testing.
