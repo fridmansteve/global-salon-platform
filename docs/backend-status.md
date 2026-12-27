@@ -28,6 +28,12 @@ Project ref: `fuykgtfnbimjxdgqjlya`
 ## Migration reproducibility
 - The hosted project records all three migrations above, but only `20261227195642_partner_operations_and_commerce.sql` is currently mirrored in the Git repository. The initial and RLS-hardening SQL source files still need to be recovered/backfilled before a clean database can be rebuilt reproducibly. Do not fabricate these files from the live schema.
 
+## Booking hold expiry foundation applied
+- Added nullable `bookings.hold_expires_at` and a partial index for pending-payment holds.
+- Added `private.expire_unpaid_booking_holds`, executable by `service_role` only; it transitions overdue pending-payment bookings to `expired`.
+- Verified the column and function exist with SECURITY DEFINER; no pending-payment bookings existed at verification time.
+- A trusted scheduled worker/cron invocation is still required. The expiry function is not automatically scheduled, and booking creation must set a server-defined deadline.
+
 ## Not yet production-ready
 - SMS provider configuration and delivery testing.
 - Server-authoritative booking creation, availability holds and cancellation.
