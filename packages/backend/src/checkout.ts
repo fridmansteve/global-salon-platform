@@ -1,4 +1,3 @@
-import { randomUUID } from "expo-crypto";
 import { getMobileSupabase } from "./mobile";
 
 export type CreateBookingInput = {
@@ -6,15 +5,20 @@ export type CreateBookingInput = {
   serviceIds: string[];
   staffId: string;
   startsAt: string;
+  idempotencyKey: string;
   customerNote?: string;
 };
 
 export type CreatedBooking = {
   booking_id: string;
   booking_status: "pending_payment";
-  hold_expires_at: string;
-  total_minor: number;
+  starts_at: string;
+  ends_at: string;
   currency: string;
+  subtotal_minor: number;
+  total_minor: number;
+  hold_expires_at: string;
+  replayed: boolean;
 };
 
 export type RazorpayOrder = {
@@ -40,11 +44,15 @@ function unwrap<T>(data: T | null, error: { message: string } | null, fallback: 
 
 /**
  * Creates a server-priced booking and its short payment hold.
+ * Persist and reuse idempotencyKey when retrying the same user action.
  * Never send client-calculated prices or a client-selected total.
  */
 export async function createBooking(input: CreateBookingInput): Promise<CreatedBooking> {
   if (!input.branchId || !input.staffId || !input.startsAt) {
     throw new Error("Choose a branch, stylist and appointment time.");
+  }
+  if (!input.idempotencyKey || input.idempotencyKey.length < 16 || input.idempotencyKey.length > 128) {
+    throw new Error("A valid booking request key is required.");
   }
   if (input.serviceIds.length < 1 || input.serviceIds.length > 10) {
     throw new Error("Select between 1 and 10 services.");
@@ -59,7 +67,7 @@ export async function createBooking(input: CreateBookingInput): Promise<CreatedB
       service_ids: input.serviceIds,
       staff_id: input.staffId,
       starts_at: input.startsAt,
-      idempotency_key: randomUUID(),
+      idempotency_key: input.idempotencyKey,
       customer_note: input.customerNote?.trim() || null,
     },
   });
@@ -72,13 +80,17 @@ export async function createBooking(input: CreateBookingInput): Promise<CreatedB
 
 /**
  * Requests a Razorpay order. The Edge Function derives amount and currency
- * from the booking row; the app cannot override either value.
+ * from the booking row; the app cannot override either value. Reuse the
+ * same idempotency key for retries of this payment attempt.
  */
 export async function createRazorpayOrder(
   bookingId: string,
-  idempotencyKey = randomUUID(),
+  idempotencyKey: string,
 ): Promise<RazorpayOrder> {
   if (!bookingId) throw new Error("A booking is required before payment.");
+  if (!idempotencyKey || idempotencyKey.length < 16 || idempotencyKey.length > 128) {
+    throw new Error("A valid payment request key is required.");
+  }
   const { data, error } = await getMobileSupabase().functions.invoke("payments-create-order", {
     body: { booking_id: bookingId, idempotency_key: idempotencyKey },
   });
