@@ -207,6 +207,58 @@ export async function cancelBooking(input: {
   return result as CancelBookingResult;
 }
 
+export type IssueBookingCheckinCodeResult = {
+  booking_id: string;
+  checkin_code: string;
+  expires_at: string;
+};
+
+export type VerifyBookingCheckinResult = {
+  booking_id: string;
+  booking_status: "confirmed" | "in_progress";
+  service_started_at: string | null;
+  attempts_remaining: number;
+};
+
+/**
+ * Issues a short-lived check-in code to the authenticated booking customer.
+ * The raw code is returned once; only a salted digest is stored in Postgres.
+ * A replacement can be requested after the 30-second reissue cooldown.
+ */
+export async function issueBookingCheckinCode(
+  bookingId: string,
+): Promise<IssueBookingCheckinCodeResult> {
+  if (!bookingId) throw new Error("A booking ID is required.");
+  const { data, error } = await getMobileSupabase().rpc("issue_booking_checkin_code", {
+    p_booking_id: bookingId,
+  });
+  if (error) throw new Error(error.message);
+  const result = Array.isArray(data) ? data[0] : data;
+  if (!result) throw new Error("The check-in code command returned no result.");
+  return result as IssueBookingCheckinCodeResult;
+}
+
+/**
+ * Verifies a customer code for an active member of the booking's salon.
+ * Successful verification atomically moves the booking to in_progress and
+ * records service_started_at, which the customer app can use as its timer base.
+ */
+export async function verifyBookingCheckin(input: {
+  bookingId: string;
+  code: string;
+}): Promise<VerifyBookingCheckinResult> {
+  if (!input.bookingId) throw new Error("A booking ID is required.");
+  if (!/^\\d{8}$/.test(input.code)) throw new Error("Enter the eight-digit check-in code.");
+  const { data, error } = await getMobileSupabase().rpc("verify_booking_checkin", {
+    p_booking_id: input.bookingId,
+    p_code: input.code,
+  });
+  if (error) throw new Error(error.message);
+  const result = Array.isArray(data) ? data[0] : data;
+  if (!result) throw new Error("The check-in verification returned no result.");
+  return result as VerifyBookingCheckinResult;
+}
+
 /**
  * Loads the public customer-facing salon profile by its stable URL slug.
  * All related records are fetched through the caller's publishable client and
