@@ -97,10 +97,21 @@ Project ref: `fuykgtfnbimjxdgqjlya`
 ## Not yet production-ready
 - SMS provider configuration and delivery testing.
 - Cancellation policy and customer/partner cancellation commands.
-- Payment order creation, signature verification and webhook reconciliation. Payment work is paused pending Cashfree KYC and marketplace split eligibility confirmation.
+- Razorpay order creation, server-side payment signature verification and webhook reconciliation are implemented in the backend foundation, but remain untested with a real authenticated booking/payment and must not be enabled for customers yet.
 - Check-in OTP end-to-end tests, customer/partner UI integration and service timer display.
 - Partner write APIs and platform-admin command APIs.
 - Notification delivery worker, storage policies and integration tests.
 - Original app source trees are not yet committed to this repository; they remain in the preserved ZIP archives.
 
 Do not connect production users or accept payments until these workflows are implemented and tested. The schema is a foundation, not a launch-ready backend.
+
+
+## Razorpay payment processing (backend implementation; not yet end-to-end tested)
+- Payment provider decision: Razorpay only. Cashfree is not part of this integration.
+- `payments-create-order` remains an authenticated Edge Function. It reserves the payment attempt from database-derived booking amount/currency, creates a Razorpay order server-side, and attaches the provider order ID. Razorpay credentials remain server-side.
+- Added `payments-verify` (JWT required). It loads the customer's stored payment order, verifies the checkout HMAC signature using the server-side API secret, fetches the payment directly from Razorpay, and checks order ID, amount, currency and provider status before applying any state change.
+- Added `razorpay-webhook` (JWT disabled by design; authenticates using `X-Razorpay-Signature` over the exact raw request body). It checks the event ID, fetches the payment directly from Razorpay's API, and reconciles only supported payment events.
+- Added a private, service-role-only event processor and public SECURITY INVOKER wrapper granted only to `service_role`. It validates amount/currency/order/payment consistency, deduplicates event IDs, prevents status regression, and confirms a booking only after a provider-reported captured payment while the booking hold is still active.
+- If Razorpay captures payment after the booking hold expires, the payment is recorded as captured but the booking is not confirmed; this requires operational refund/reconciliation handling.
+- Supabase security advisor returned no lints after the payment command wrappers were added. Edge Functions `payments-verify` and `razorpay-webhook` are ACTIVE.
+- Remaining gates: confirm the webhook secret is present without exposing it, test signature rejection and duplicate delivery, run a real low-value Razorpay live transaction only when deliberately authorized, verify captured-payment booking confirmation, and implement refund/reconciliation workflows. No app checkout UI is wired yet, and no production payment launch is approved.
