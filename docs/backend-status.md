@@ -12,6 +12,9 @@ Project ref: `fuykgtfnbimjxdgqjlya`
 - `20261228162500_authenticated_booking_command`
 - `20261228164000_move_booking_command_to_private_schema`
 - `20261228165500_reserve_payment_attempt`
+- `20261228170000_attach_razorpay_order_securely`
+- `20261228173000_branch_availability_lookup`
+- `20261228173500_harden_availability_rpc`
 
 ## Current schema
 19 public tables are present. RLS is enabled on every public application table. Public read access is limited to active catalogue content; customer, salon-member and platform-operator reads are tenant-scoped. Operational mutations are intentionally not granted directly to mobile/browser clients.
@@ -21,6 +24,7 @@ Project ref: `fuykgtfnbimjxdgqjlya`
 - Browser Supabase client factory for the Vite admin surface.
 - Phone OTP request/verification adapter using Supabase Auth.
 - RLS-scoped salon and service catalogue query functions.
+- Branch availability query adapter for customer booking discovery.
 - Source audit documenting the legacy Firebase integration and risks.
 
 ## Booking engine audit
@@ -30,7 +34,8 @@ Project ref: `fuykgtfnbimjxdgqjlya`
 - Added `docs/booking-engine-contract.md` with the server command contract, lifecycle invariants and test gates.
 
 ## Migration reproducibility
-- The hosted project records all three migrations above, but only `20261227195642_partner_operations_and_commerce.sql` is currently mirrored in the Git repository. The initial and RLS-hardening SQL source files still need to be recovered/backfilled before a clean database can be rebuilt reproducibly. Do not fabricate these files from the live schema.
+- The hosted project records the initial schema and RLS-hardening migrations, but their original SQL source files are not mirrored in this repository. Do not fabricate those historical files from the live schema.
+- Subsequent migrations for partner operations, booking holds, booking creation, payment reservation/order attachment and availability are mirrored in the repository.
 
 ## Booking hold expiry foundation applied
 - Added nullable `bookings.hold_expires_at` and a partial index for pending-payment holds.
@@ -46,27 +51,19 @@ Project ref: `fuykgtfnbimjxdgqjlya`
 - Verified anon cannot execute either function, authenticated can execute, private schema usage is denied to anon, and the public wrapper is SECURITY INVOKER. Supabase security advisors returned no security lints after this change.
 - Deployed `bookings-create` Edge Function with `verify_jwt=true`; it validates the user session and forwards only validated booking fields to the database command. Function is ACTIVE. Not yet tested with an authenticated seeded salon/customer, concurrent requests, or a mobile client. No live bookings should be enabled yet.
 
-## Payment attempt reservation foundation applied
-- Added `private.reserve_payment_attempt`, callable only by `service_role`; anon and authenticated roles have no execute privilege.
-- Locks the owned booking row, requires an active unexpired pending-payment hold, and copies the authoritative total/currency from the booking.
-- Enforces payment idempotency and prevents a second active payment attempt for the same booking.
-- Verified function is SECURITY DEFINER with fixed search path and execute is granted only to service_role.
-- This reserves the local payment record only. Razorpay order creation, provider response persistence, payment signature verification, webhook event deduplication and booking confirmation are not implemented yet.
-
-## Not yet production-ready
-- SMS provider configuration and delivery testing.
-- Cancellation policy and customer/partner cancellation commands.
-- Payment order creation, signature verification and webhook reconciliation.
-- Check-in OTP generation, hashing, expiry, attempt limits and verification workflow.
-- Partner write APIs and platform-admin command APIs.
-- Notification delivery worker, storage policies and integration tests.
-- Original app source trees are not yet committed to this repository; they remain in the preserved ZIP archives.
-
-Do not connect production users or accept payments until these workflows are implemented and tested. The schema is a foundation, not a launch-ready backend.
+## Branch availability lookup applied
+- Added `public.get_branch_availability` backed by a fixed-search-path private SECURITY DEFINER read helper. The public RPC is SECURITY INVOKER; the private helper is in the non-exposed schema and returns only public availability data.
+- Validates active salon/branch, selected active services and currency, unique service IDs, optional active/bookable stylist, and the supported date window.
+- Builds 15-minute candidate starts from the branch's local business hours and the authoritative combined service duration; converts local starts/ends to timestamptz using the branch timezone.
+- A candidate is returned only when an active/bookable stylist is assigned to every selected service and no overlapping confirmed/in-progress booking or unexpired pending-payment hold exists.
+- Omitting a stylist returns candidates for all qualified stylists; passing a stylist ID filters to that stylist.
+- Verified function privileges and that the public wrapper is SECURITY INVOKER. Security advisors returned no lints after hardening.
+- Availability is advisory, not a reservation. `create_booking` still revalidates and atomically enforces overlap at booking time.
+- The live project currently has no seeded salons, branches, services, staff or bookings, so populated slot results and concurrency behavior cannot yet be exercised.
 
 ## Customer salon discovery (initial implementation)
 - Added `listSalonDiscovery` to the backend catalog module with active-salon filtering, salon-name search, active-branch city/locality matching, exact total count, and bounded pagination (1–50 items per page).
-- Kept `listActiveSalons` and `listActiveBranches` available for existing callers; branch listing now supports partial city and locality matching.
+- Kept `listActiveSalons` and `listActiveBranches` available for existing callers; branch listing supports partial city and locality matching.
 - Uses the existing public-read RLS policies; no service-role key or new database privileges are introduced.
 - Committed on `chore/platform-foundation`. Not yet typechecked or exercised against seeded salons/branches, and not yet wired into the customer app.
 
@@ -76,3 +73,14 @@ Do not connect production users or accept payments until these workflows are imp
 - Queries use the publishable client and existing public-read RLS policies. No new privileges, schema changes, payment actions, or service-role client access were added.
 - Verified the corresponding relational joins and table references against the live schema. The new Supabase project currently has zero salons, branches, services, staff, and reviews, so populated-result behavior cannot yet be exercised.
 - Code committed on `chore/platform-foundation`; it has not yet been typechecked or connected to the customer app.
+
+## Not yet production-ready
+- SMS provider configuration and delivery testing.
+- Cancellation policy and customer/partner cancellation commands.
+- Payment order creation, signature verification and webhook reconciliation. Payment work is paused pending Cashfree KYC and marketplace split eligibility confirmation.
+- Check-in OTP generation, hashing, expiry, attempt limits and verification workflow.
+- Partner write APIs and platform-admin command APIs.
+- Notification delivery worker, storage policies and integration tests.
+- Original app source trees are not yet committed to this repository; they remain in the preserved ZIP archives.
+
+Do not connect production users or accept payments until these workflows are implemented and tested. The schema is a foundation, not a launch-ready backend.
