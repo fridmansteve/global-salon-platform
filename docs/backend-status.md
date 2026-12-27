@@ -16,6 +16,7 @@ Project ref: `fuykgtfnbimjxdgqjlya`
 - `20261228173000_branch_availability_lookup`
 - `20261228173500_harden_availability_rpc`
 - `20261228180000_booking_cancellation_command`
+- `20261228190000_booking_checkin_otp_and_service_timer`
 
 ## Current schema
 19 public tables are present. RLS is enabled on every public application table. Public read access is limited to active catalogue content; customer, salon-member and platform-operator reads are tenant-scoped. Operational mutations are intentionally not granted directly to mobile/browser clients.
@@ -27,6 +28,7 @@ Project ref: `fuykgtfnbimjxdgqjlya`
 - RLS-scoped salon and service catalogue query functions.
 - Branch availability query adapter for customer booking discovery.
 - Authenticated booking cancellation adapter with audited status transition.
+- Customer check-in-code issuance and salon-member verification adapters.
 - Source audit documenting the legacy Firebase integration and risks.
 
 ## Booking engine audit
@@ -84,11 +86,19 @@ Project ref: `fuykgtfnbimjxdgqjlya`
 - Supabase security advisor returned no lints; function grants verified (anon denied, authenticated allowed). Live role-based invocation tests remain outstanding because no test users/bookings are seeded.
 - Cancellation policy fees, refund handling and customer-facing cutoff windows are intentionally not invented. This command changes booking status only; it does not initiate or promise a refund.
 
+## Booking check-in OTP and service timer applied
+- Added `bookings.service_started_at` as the server timestamp for the service timer and `booking_checkins.issued_at` for reissue throttling.
+- Customer-only `issue_booking_checkin_code` requires the booking to be confirmed, generates an eight-digit code server-side, returns it to the authenticated customer, and stores only a salted digest. Codes expire after 15 minutes; replacement requests are throttled for 30 seconds; issuing a replacement invalidates the prior code.
+- Salon owner, manager or active staff member can call `verify_booking_checkin`. The command locks the booking and challenge, rejects expired/locked challenges, counts failed attempts (maximum five), and atomically transitions `confirmed` to `in_progress` while recording `service_started_at` and an audit event.
+- Both public RPCs are SECURITY INVOKER wrappers over fixed-search-path private SECURITY DEFINER commands. Anonymous execution is denied; authenticated execution is granted. Supabase security issues check returned no findings.
+- The customer app should display the returned code and show the elapsed service timer from `service_started_at` once status is `in_progress`. No raw code is persisted in the database; if the customer loses it, they must request a replacement after the cooldown.
+- Role-based invocation, expiry, attempt-lockout and concurrency tests remain outstanding because the project has no seeded test users or bookings. This is implemented backend logic, not yet integrated into either mobile app.
+
 ## Not yet production-ready
 - SMS provider configuration and delivery testing.
 - Cancellation policy and customer/partner cancellation commands.
 - Payment order creation, signature verification and webhook reconciliation. Payment work is paused pending Cashfree KYC and marketplace split eligibility confirmation.
-- Check-in OTP generation, hashing, expiry, attempt limits and verification workflow.
+- Check-in OTP end-to-end tests, customer/partner UI integration and service timer display.
 - Partner write APIs and platform-admin command APIs.
 - Notification delivery worker, storage policies and integration tests.
 - Original app source trees are not yet committed to this repository; they remain in the preserved ZIP archives.
