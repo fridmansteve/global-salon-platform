@@ -63,3 +63,9 @@ Project ref: `fuykgtfnbimjxdgqjlya`
 - Original app source trees are not yet committed to this repository; they remain in the preserved ZIP archives.
 
 Do not connect production users or accept payments until these workflows are implemented and tested. The schema is a foundation, not a launch-ready backend.
+
+## Customer salon discovery (initial implementation)
+- Added `listSalonDiscovery` to the backend catalog module with active-salon filtering, salon-name search, active-branch city/locality matching, exact total count, and bounded pagination (1–50 items per page).
+- Kept `listActiveSalons` and `listActiveBranches` available for existing callers; branch listing now supports partial city and locality matching.
+- Uses the existing public-read RLS policies; no service-role key or new database privileges are introduced.
+- Committed on `chore/platform-foundation`. Not yet typechecked or exercised against seeded salons/branches, and not yet wired into the customer app.
