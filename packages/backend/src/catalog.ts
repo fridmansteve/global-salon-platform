@@ -174,6 +174,39 @@ export async function getBranchAvailability(input: {
   return (data ?? []) as BranchAvailabilitySlot[];
 }
 
+export type CancelBookingResult = {
+  booking_id: string;
+  booking_status: "cancelled";
+  cancelled_at: string;
+  cancelled_by_user_id: string;
+  replayed: boolean;
+};
+
+/**
+ * Cancels an eligible booking through the authenticated database command.
+ * The database verifies customer ownership or salon owner/manager membership,
+ * enforces the status/time rules, and writes the audit event atomically.
+ */
+export async function cancelBooking(input: {
+  bookingId: string;
+  reason?: string;
+}): Promise<CancelBookingResult> {
+  if (!input.bookingId) throw new Error("A booking ID is required.");
+  if (input.reason && input.reason.trim().length > 500) {
+    throw new Error("Cancellation reason must be 500 characters or fewer.");
+  }
+
+  const { data, error } = await getMobileSupabase().rpc("cancel_booking", {
+    p_booking_id: input.bookingId,
+    p_reason: input.reason?.trim() || null,
+  });
+
+  if (error) throw new Error(error.message);
+  const result = Array.isArray(data) ? data[0] : data;
+  if (!result) throw new Error("The cancellation command returned no result.");
+  return result as CancelBookingResult;
+}
+
 /**
  * Loads the public customer-facing salon profile by its stable URL slug.
  * All related records are fetched through the caller's publishable client and
