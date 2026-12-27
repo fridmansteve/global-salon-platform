@@ -69,3 +69,10 @@ Do not connect production users or accept payments until these workflows are imp
 - Kept `listActiveSalons` and `listActiveBranches` available for existing callers; branch listing now supports partial city and locality matching.
 - Uses the existing public-read RLS policies; no service-role key or new database privileges are introduced.
 - Committed on `chore/platform-foundation`. Not yet typechecked or exercised against seeded salons/branches, and not yet wired into the customer app.
+
+## Salon detail and service discovery (initial implementation)
+- Added `listActiveServiceCategories` for the active, ordered service-category catalogue.
+- Added `getSalonDetails(slug)`, which returns only an active salon and its active branches, branch business hours, active services with category metadata, active/bookable staff with service assignments, and the latest ten published reviews plus an exact published-review count.
+- Queries use the publishable client and existing public-read RLS policies. No new privileges, schema changes, payment actions, or service-role client access were added.
+- Verified the corresponding relational joins and table references against the live schema. The new Supabase project currently has zero salons, branches, services, staff, and reviews, so populated-result behavior cannot yet be exercised.
+- Code committed on `chore/platform-foundation`; it has not yet been typechecked or connected to the customer app.
