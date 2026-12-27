@@ -1,0 +1,31 @@
+# Backend implementation status
+
+Supabase project: `global-salon-platform`  
+Region: `ap-south-1` (Mumbai)  
+Project ref: `fuykgtfnbimjxdgqjlya`
+
+## Applied database migrations
+- `20261227195300_initial_marketplace_foundation`
+- `20261227195320_harden_rls_helper_functions`
+- `20261227195642_partner_operations_and_commerce`
+
+## Current schema
+19 public tables are present. RLS is enabled on every public application table. Public read access is limited to active catalogue content; customer, salon-member and platform-operator reads are tenant-scoped. Operational mutations are intentionally not granted directly to mobile/browser clients.
+
+## Implemented in this repository
+- Typed Supabase client factory for Expo using SecureStore.
+- Browser Supabase client factory for the Vite admin surface.
+- Phone OTP request/verification adapter using Supabase Auth.
+- RLS-scoped salon and service catalogue query functions.
+- Source audit documenting the legacy Firebase integration and risks.
+
+## Not yet production-ready
+- SMS provider configuration and delivery testing.
+- Server-authoritative booking creation, availability holds and cancellation.
+- Payment order creation, signature verification and webhook reconciliation.
+- Check-in OTP generation, hashing, expiry, attempt limits and verification workflow.
+- Partner write APIs and platform-admin command APIs.
+- Notification delivery worker, storage policies and integration tests.
+- Original app source trees are not yet committed to this repository; they remain in the preserved ZIP archives.
+
+Do not connect production users or accept payments until these workflows are implemented and tested. The schema is a foundation, not a launch-ready backend.
