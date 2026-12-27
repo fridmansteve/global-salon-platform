@@ -19,6 +19,15 @@ Project ref: `fuykgtfnbimjxdgqjlya`
 - RLS-scoped salon and service catalogue query functions.
 - Source audit documenting the legacy Firebase integration and risks.
 
+## Booking engine audit
+- Verified the existing idempotency uniqueness constraint and staff-overlap exclusion constraint.
+- Confirmed pending-payment bookings currently participate in the overlap constraint; an explicit server-side hold expiry/cleanup transition is required to avoid indefinite slot blocking.
+- Confirmed booking item price/duration snapshots and check-in OTP hash/expiry/attempt columns exist.
+- Added `docs/booking-engine-contract.md` with the server command contract, lifecycle invariants and test gates.
+
+## Migration reproducibility
+- The hosted project records all three migrations above, but only `20261227195642_partner_operations_and_commerce.sql` is currently mirrored in the Git repository. The initial and RLS-hardening SQL source files still need to be recovered/backfilled before a clean database can be rebuilt reproducibly. Do not fabricate these files from the live schema.
+
 ## Not yet production-ready
 - SMS provider configuration and delivery testing.
 - Server-authoritative booking creation, availability holds and cancellation.
