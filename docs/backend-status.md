@@ -1,15 +1,10 @@
 
 
-## Customer checkout client adapter (first integration slice)
-- Added `packages/backend/src/checkout.ts` with typed client methods for `bookings-create`, `payments-create-order`, and `payments-verify`. The mobile client invokes Supabase Edge Functions with its persisted authenticated session; no service-role credential is present in the client package.
-- Booking creation accepts branch, service, staff, start time and a caller-persisted idempotency key only. It does not accept price, discount, tax, currency or payment status from the client. The server derives the amount from active service records.
-- Razorpay order creation accepts a booking ID and a stable payment-attempt idempotency key. Amount and currency are returned by the server-created order. Verification sends only Razorpay's payment ID, order ID and checkout signature; the server performs signature and provider API verification.
-- Exported the adapter as `@deaol/backend/checkout` and declared `expo-crypto` for the mobile package. Stable idempotency keys are required parameters so the app can persist and reuse them after retries.
-- This is a backend-client integration slice only. It does not yet wire the archived customer screen, add the Razorpay native checkout SDK, or enable customer payments. No build/typecheck or live invocation has been performed.
-
-## Archived customer checkout audit (source archive reviewed; not yet migrated)
-- The archived customer app still uses Firebase Auth/Firestore and local hard-coded booking/service data. Its current `completeBookingCheckout` creates a booking ID and 4-digit check-in OTP on the client, confirms a legacy slot lock, writes a Firestore booking document, then calls the legacy `createAndVerifyBookingPayment` API.
-- Critical legacy behavior: if online payment verification fails, the function still falls through and returns `{ ok: true }`, while setting `paidOnline: true`. This can display a successful booking despite failed or unverified payment.
-- The current payment screen also exposes a “Pay at Salon” action. The new backend currently supports pending-payment holds and Razorpay online payment; no pay-at-salon settlement/confirmation workflow has been designed or implemented.
-- Do not connect the old `completeBookingCheckout` to the new UI unchanged. The payment screen must be fail-closed: no booking confirmation until the backend returns a verified captured payment and confirmed booking status. Pay-at-salon must stay unavailable until its separate workflow is built.
-- The source archives remain preserved in the Library and have not been modified. They are not yet committed as app source trees in this repository. The checkout adapter is therefore not yet imported by the customer app.
+## Customer phone authentication migration (first UI slice)
+- Added `packages/backend/src/customer-auth.ts` using the Expo mobile Supabase client. It reads the authenticated session from Supabase Auth (SecureStore-backed persistence), requests SMS OTP for normalized Indian mobile numbers in E.164 format (+91), verifies the SMS token, and exposes sign-out.
+- Added the `@deaol/backend/customer-auth` package export.
+- Added the migrated `LoginOtpScreen` at `apps/customer/src/screens/LoginOtpScreen.tsx`. It retains the original collage/glow-sheet visual structure and OTP entry flow while removing the legacy custom `X-Kora-Session`/Firebase auth path and sandbox OTP display. The six-digit code is submitted directly to Supabase Auth.
+- Phone OTP is the only enabled sign-in path in this screen. Google/X buttons were removed from the migrated screen rather than leaving Firebase OAuth as a second identity system; provider OAuth can be added later through Supabase once redirect/deep-link settings are configured.
+- The existing app archive still has not been fully imported into `apps/customer`; this screen is a staged migration file and is not yet a complete runnable app target. The current repo also has no root workspace manifest or customer app package manifest, so the app import path and build cannot yet be validated.
+- Required before OTP can be used: enable Phone auth in the new Supabase project, configure an SMS provider and OTP template, set appropriate rate limits, and test delivery to an authorized test number. The backend client uses the existing Supabase URL and publishable key environment variables; no Firebase or service-role credentials are used by this screen.
+- No live OTP was sent and no customer login was tested. Firebase remains in the archived source for Firestore data paths and other legacy integrations; this change migrates only the login screen/session path, not the rest of the app.
