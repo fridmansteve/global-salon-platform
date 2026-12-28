@@ -155,26 +155,32 @@ export function BookingConfirmationScreen({ navigation }: Props) {
             <SheenSweep width={360} />
             <View style={styles.otpTopRow}>
               <Text style={styles.otpLabel}>CHECK-IN OTP</Text>
-              <View style={styles.readyPill}>
-                <View style={styles.readyDot} />
-                <Text style={styles.readyText}>Ready to Check-in</Text>
-              </View>
+              {booking.checkInOtp.length === 4 && booking.qrToken ? (
+                <View style={styles.readyPill}>
+                  <View style={styles.readyDot} />
+                  <Text style={styles.readyText}>Ready to Check-in</Text>
+                </View>
+              ) : null}
             </View>
 
-            <View style={styles.otpMainRow}>
-              <View style={styles.digitsRow}>
-                {booking.checkInOtp.split('').slice(0, 4).map((d, i) => (
-                  <View key={`otp-${i}`} style={styles.digitBox}>
-                    <Text style={styles.digitText}>{d}</Text>
-                  </View>
-                ))}
-              </View>
+            {booking.checkInOtp.length === 4 && booking.qrToken ? (
+              <View style={styles.otpMainRow}>
+                <View style={styles.digitsRow}>
+                  {booking.checkInOtp.split('').map((d, i) => (
+                    <View key={`otp-${i}`} style={styles.digitBox}>
+                      <Text style={styles.digitText}>{d}</Text>
+                    </View>
+                  ))}
+                </View>
 
-              <Pressable onPress={() => setQrModalOpen(true)} style={styles.tapQrBtn}>
-                <MaterialIcons name="qr-code-2" size={20} color={colors.darkOnSurface} />
-                <Text style={styles.tapQrText}>Tap QR</Text>
-              </Pressable>
-            </View>
+                <Pressable onPress={() => setQrModalOpen(true)} style={styles.tapQrBtn}>
+                  <MaterialIcons name="qr-code-2" size={20} color={colors.darkOnSurface} />
+                  <Text style={styles.tapQrText}>Tap QR</Text>
+                </Pressable>
+              </View>
+            ) : (
+              <Text style={styles.paidConfirmText}>Your pass is not loaded on this screen. Open Bookings and request a fresh OTP or QR pass.</Text>
+            )}
           </View>
 
           {/* Payment status is shown from the verified checkout result. */}
