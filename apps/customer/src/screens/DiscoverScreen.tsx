@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Image,
   Modal,
@@ -17,6 +17,7 @@ import { BottomNavDock, type DockTab } from '../components/BottomNavDock';
 import { GlowBackground } from '../components/GlowBackground';
 import { useAppState } from '../context/AppStateContext';
 import { DISCOVER_SALONS, type DiscoverSalon } from '../data/bookingData';
+import { listSalonDiscovery, listActiveBranches, listActiveServices, listCustomerFavoriteSalonIds, setCustomerFavorite } from '@deaol/backend/catalog';
 import type { RootStackParamList } from '../navigation/types';
 import { colors, fonts, radii, spacing, typography } from '../theme/tokens';
 
@@ -32,6 +33,52 @@ export function DiscoverScreen({ navigation }: Props) {
   const { selectedArea, favoriteIds, toggleFavorite, setBookingSalon } = useAppState();
 
   const [query, setQuery] = useState('');
+  const [remoteSalons, setRemoteSalons] = useState<DiscoverSalon[]>([]);
+  const [remoteFavoriteIds, setRemoteFavoriteIds] = useState<string[]>([]);
+  const [loadingSalons, setLoadingSalons] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      setLoadingSalons(true);
+      setLoadError(null);
+      try {
+        const result = await listSalonDiscovery({ city: 'Bengaluru', page: 1, pageSize: 50 });
+        const ids = result.items.map((item: any) => item.id);
+        const [branches, favorites] = await Promise.all([
+          listActiveBranches(ids, 'Bengaluru'),
+          listCustomerFavoriteSalonIds().catch(() => [] as string[]),
+        ]);
+        const services = await Promise.all(ids.map((id: string) => listActiveServices(id)));
+        const mapped = result.items.map((salon: any, index: number) => {
+          const branch = branches.find((item: any) => item.salon_id === salon.id);
+          const salonServices = services[index] ?? [];
+          const priceMinor = salonServices.length ? Math.min(...salonServices.map((item: any) => Number(item.price_minor))) : null;
+          const area = [branch?.locality, branch?.city].filter(Boolean).join(', ') || 'Bengaluru';
+          return {
+            id: salon.id,
+            name: salon.display_name,
+            tier: 'Essential' as const,
+            address: area,
+            categoryMeta: area,
+            rating: 'New',
+            priceFrom: priceMinor == null ? 'Price on request' : `₹${Math.round(priceMinor / 100).toLocaleString('en-IN')}`,
+            specialty: salonServices.slice(0, 2).map((item: any) => item.name).join(' · ') || 'Salon services',
+            imageUri: DISCOVER_SALONS[0].imageUri,
+            eta: 'View availability',
+            nextChairMeta: 'Check available appointments',
+            mapsQuery: encodeURIComponent(`${salon.display_name} ${area}`),
+            pinPos: { vx: 120, vy: 120 },
+          } satisfies DiscoverSalon;
+        });
+        if (active) { setRemoteSalons(mapped); setRemoteFavoriteIds(favorites); }
+      } catch (error) {
+        if (active) setLoadError(error instanceof Error ? error.message : 'Could not load salons.');
+      } finally { if (active) setLoadingSalons(false); }
+    })();
+    return () => { active = false; };
+  }, [selectedArea.id]);
   const [activeFilter, setActiveFilter] = useState<string>('Recommended');
   const [filterModalVisible, setFilterModalVisible] = useState(false);
   const [distanceFilter, setDistanceFilter] = useState<string>('Within 5 km');
@@ -44,11 +91,16 @@ export function DiscoverScreen({ navigation }: Props) {
     return init;
   });
 
-  const isFav = (id: string) => Boolean(localFavs[id] || favoriteIds.includes(id));
+  const isFav = (id: string) => remoteFavoriteIds.includes(id);
 
-  const handleToggleFav = (id: string) => {
-    setLocalFavs((prev) => ({ ...prev, [id]: !isFav(id) }));
-    toggleFavorite(id);
+  const handleToggleFav = async (id: string) => {
+    const next = !isFav(id);
+    setRemoteFavoriteIds((prev) => next ? [...prev, id] : prev.filter((item) => item !== id));
+    try { await setCustomerFavorite({ salonId: id, isFavorite: next }); }
+    catch (error) {
+      setRemoteFavoriteIds((prev) => next ? prev.filter((item) => item !== id) : [...prev, id]);
+      setLoadError(error instanceof Error ? error.message : 'Could not update favorite.');
+    }
   };
 
   const handleTab = (tab: DockTab) => {
@@ -66,7 +118,7 @@ export function DiscoverScreen({ navigation }: Props) {
 
   const filteredSalons = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return DISCOVER_SALONS.filter((salon) => {
+    return remoteSalons.filter((salon) => {
       if (activeFilter === 'Offers' && !salon.offerBadge) return false;
       if (activeFilter === 'Rated 4.5+' && parseFloat(salon.rating) < 4.5) return false;
       if (activeFilter === 'Unisex' && !salon.categoryMeta.toLowerCase().includes('unisex')) {
@@ -86,7 +138,7 @@ export function DiscoverScreen({ navigation }: Props) {
       }
       return 0;
     });
-  }, [activeFilter, query]);
+  }, [activeFilter, query, remoteSalons]);
 
   const activeExtraCount =
     (distanceFilter !== 'Within 5 km' ? 1 : 0) + (genderFilter !== 'Unisex' ? 1 : 0);
@@ -223,7 +275,7 @@ export function DiscoverScreen({ navigation }: Props) {
           {/* Result Count */}
           <View style={styles.resultHeader}>
             <Text style={styles.resultCount}>
-              {filteredSalons.length} {filteredSalons.length === 1 ? 'studio' : 'studios'} nearby
+              {loadingSalons ? 'Loading salons…' : `${filteredSalons.length} ${filteredSalons.length === 1 ? 'studio' : 'studios'} available`}
             </Text>
             <Text style={styles.resultMeta}>
               {distanceFilter} · {genderFilter}
@@ -231,7 +283,7 @@ export function DiscoverScreen({ navigation }: Props) {
           </View>
 
           {/* Salon Cards or Empty State */}
-          {filteredSalons.length === 0 ? (
+          {loadError ? <View style={styles.emptyCard}><Text style={styles.emptyTitle}>Unable to load salons</Text><Text style={styles.emptyBody}>{loadError}</Text></View> : loadingSalons ? <View style={styles.emptyCard}><Text style={styles.emptyBody}>Finding salons around Bengaluru…</Text></View> : filteredSalons.length === 0 ? (
             <View style={styles.emptyCard}>
               <View style={styles.emptyIconWrap}>
                 <MaterialIcons name="search-off" size={30} color={colors.darkPrimary} />
