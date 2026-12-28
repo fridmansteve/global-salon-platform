@@ -31,6 +31,9 @@ import { auth } from '../lib/firebase';
 import { loadCustomerAuthSession } from '@deaol/backend/customer-auth';
 import { loadCustomerProfile } from '@deaol/backend/customer-profile';
 import { getMobileSupabase } from '@deaol/backend/mobile';
+import { createBooking, createRazorpayOrder, verifyRazorpayCheckout } from '@deaol/backend/checkout';
+import { issueBookingCheckinCode } from '@deaol/backend/catalog';
+import RazorpayCheckout from 'react-native-razorpay';
 
 export interface UserProfileDraft {
   name: string;
@@ -820,122 +823,92 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
   const completeBookingCheckout = useCallback(
     async (mode: 'online' | 'salon' = 'online'): Promise<{ ok: boolean; error?: string }> => {
-      const bookingId = `bkg_${Date.now()}`;
-      const bookingCode = `KRA-${String(Date.now()).slice(-6)}`;
-      const checkInOtp = String(1000 + (Date.now() % 9000));
-
-      // Verify & convert 2-minute hold into permanent booked lock before charging
-      const lockConfirm = await confirmSlotLockApi({
-        salonId: booking.salonId,
-        dateLabel: booking.dateLabel,
-        timeSlot: booking.timeSlot,
-        stylistName: booking.stylistName,
-        holderId: slotHolderId,
-        bookingId,
-      });
-      if (!lockConfirm.ok) {
-        setActiveSlotHold(null);
-        setHoldSecondsLeft(0);
-        return { ok: false, error: lockConfirm.error };
+      if (mode !== 'online') {
+        return { ok: false, error: 'Pay-at-salon booking is not enabled yet. Please use secure online payment.' };
       }
 
-      const selected = BOOKING_SERVICES.filter((s) => booking.selectedServiceIds.includes(s.id));
-      const servicesLabel =
-        selected.map((s) => s.shortName).join(', ') +
-        (booking.addonAdded ? ' + Head Massage' : '');
+      if (!booking.branchId || !booking.staffId || !booking.startsAt || booking.selectedServiceIds.length === 0) {
+        return { ok: false, error: 'Choose a branch, services, stylist and appointment time before checkout.' };
+      }
 
-      const qrToken = await generateBookingQrTokenApi({
-        bookingCode,
-        otp: checkInOtp,
-        salonId: booking.salonId,
-      });
-
-      const addonAmt = booking.addonAdded ? 249 : 0;
-      const payableBeforeDiscount = bookingTotalPayable + addonAmt;
-
-      await createBookingDoc({
-        bookingId,
-        bookingCode,
-        checkInOtp,
-        qrToken,
-        salonId: booking.salonId,
-        salonName: booking.salonName,
-        salonArea: booking.salonArea,
-        stylistName: booking.stylistName,
-        serviceIds: booking.selectedServiceIds,
-        servicesLabel: servicesLabel || 'Salon Appointment',
-        dateLabel: booking.dateLabel,
-        timeSlot: booking.timeSlot,
-        guestName: booking.guestName,
-        totalAmount: bookingSubtotal + addonAmt,
-        discountAmount: bookingDiscount,
-        payableAmount: payableBeforeDiscount,
-        paymentMode: mode,
-      }).catch(() => null);
-
-      if (mode === 'online') {
-        const payRes = await createAndVerifyBookingPayment({
-          bookingId,
+      try {
+        // The database rechecks availability and prices, then creates a short-lived
+        // pending-payment reservation. No client-generated booking IDs or OTPs.
+        const idempotencyKey = await getBookingIdempotencyKey();
+        const reservation = await createBooking({
+          branchId: booking.branchId,
           serviceIds: booking.selectedServiceIds,
-          couponCode: booking.couponApplied ? booking.couponCode : undefined,
-          addonAdded: booking.addonAdded,
-          payNowDiscount: true,
+          staffId: booking.staffId,
+          startsAt: booking.startsAt,
+          idempotencyKey,
         });
 
-        if (payRes.ok) {
-          await attachBookingPaymentReceiptDoc({
-            bookingId,
-            payableAmount: payRes.amount,
-            gatewayOrderId: payRes.gatewayOrderId,
-            gatewayPaymentId: payRes.gatewayPaymentId,
-            paymentReceipt: payRes.receiptSignature,
-          }).catch(() => {});
+        const order = await createRazorpayOrder(reservation.booking_id, Crypto.randomUUID());
+        const payment = await RazorpayCheckout.open({
+          description: 'Deaol salon appointment',
+          currency: order.currency,
+          key: order.razorpay_key_id,
+          amount: order.amount,
+          name: 'Deaol',
+          order_id: order.razorpay_order_id,
+          prefill: {
+            contact: phone ? `+91${phone}` : undefined,
+            email: profile.email || undefined,
+          },
+          theme: { color: '#D99A7B' },
+        });
 
-          setActiveSlotHold(null);
-          setHoldSecondsLeft(0);
-          setBooking((prev) => ({
-            ...prev,
-            bookingId,
-            bookingCode,
-            checkInOtp,
-            qrToken,
-            paidOnline: true,
-            gatewayOrderId: payRes.gatewayOrderId,
-            gatewayPaymentId: payRes.gatewayPaymentId,
-            paymentReceipt: payRes.receiptSignature,
-          }));
-          return { ok: true };
+        const verified = await verifyRazorpayCheckout({
+          paymentId: payment.razorpay_payment_id,
+          orderId: payment.razorpay_order_id,
+          signature: payment.razorpay_signature,
+        });
+        if (verified.booking_id !== reservation.booking_id || verified.payment_status !== 'captured') {
+          throw new Error('Payment is not captured yet. Your booking has not been confirmed.');
         }
-      }
 
-      setActiveSlotHold(null);
-      setHoldSecondsLeft(0);
-      setBooking((prev) => ({
-        ...prev,
-        bookingId,
-        bookingCode,
-        checkInOtp,
-        qrToken,
-        paidOnline: mode === 'online',
-      }));
-      return { ok: true };
+        // OTP and one-time QR credentials are issued only after server-side
+        // payment verification; the database stores only credential digests.
+        const checkin = await issueBookingCheckinCode(reservation.booking_id);
+        const qrToken = JSON.stringify({
+          v: 1,
+          booking_id: reservation.booking_id,
+          token: checkin.checkin_qr_token,
+        });
+
+        await releaseCurrentSlotHold().catch(() => {});
+        setActiveSlotHold(null);
+        setHoldSecondsLeft(0);
+        await AsyncStorage.removeItem('deaol_booking_request_key').catch(() => {});
+        bookingKeyPromiseRef.current = null;
+        setBooking((prev) => ({
+          ...prev,
+          bookingId: reservation.booking_id,
+          bookingCode: `DEA-${reservation.booking_id.slice(0, 8).toUpperCase()}`,
+          checkInOtp: checkin.checkin_code,
+          qrToken,
+          paidOnline: true,
+          gatewayOrderId: order.razorpay_order_id,
+          gatewayPaymentId: payment.razorpay_payment_id,
+          paymentReceipt: payment.razorpay_signature,
+        }));
+        return { ok: true };
+      } catch (error) {
+        return {
+          ok: false,
+          error: error instanceof Error ? error.message : 'Secure checkout could not be completed.',
+        };
+      }
     },
     [
-      booking.addonAdded,
-      booking.couponApplied,
-      booking.couponCode,
-      booking.dateLabel,
-      booking.guestName,
-      booking.salonArea,
-      booking.salonId,
-      booking.salonName,
+      booking.branchId,
+      booking.staffId,
+      booking.startsAt,
       booking.selectedServiceIds,
-      booking.stylistName,
-      booking.timeSlot,
-      bookingDiscount,
-      bookingSubtotal,
-      bookingTotalPayable,
-      slotHolderId,
+      getBookingIdempotencyKey,
+      phone,
+      profile.email,
+      releaseCurrentSlotHold,
     ]
   );
 
