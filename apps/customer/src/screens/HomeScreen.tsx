@@ -228,6 +228,8 @@ export function HomeScreen({ navigation }: Props) {
     }
   };
 
+  const filteredSalons = homeSalons;
+
   const handleBannerScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const x = e.nativeEvent.contentOffset.x;
     const idx = Math.round(x / (BANNER_WIDTH + BANNER_GAP));
