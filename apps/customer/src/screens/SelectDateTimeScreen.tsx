@@ -48,77 +48,57 @@ export function SelectDateTimeScreen({ navigation }: Props) {
     releaseCurrentSlotHold,
   } = useAppState();
 
-  const [slotLocks, setSlotLocks] = useState<Record<string, SlotLockItem>>({});
-  const [holdingSlot, setHoldingSlot] = useState<string | null>(null);
+  const [salonDetails, setSalonDetails] = useState<Awaited<ReturnType<typeof getSalonDetails>>>(null);
+  const [selectedStaffId, setSelectedStaffId] = useState<string | undefined>();
+  const [availability, setAvailability] = useState<Awaited<ReturnType<typeof getBranchAvailability>>>([]);
+  const [loading, setLoading] = useState(true);
   const [slotError, setSlotError] = useState<string | null>(null);
-  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [selectedDate, setSelectedDate] = useState(() => {
+    const d = new Date(); d.setDate(d.getDate() + 1); return d.toISOString().slice(0, 10);
+  });
+  const dates = useMemo(() => Array.from({ length: 7 }, (_, index) => {
+    const d = new Date(); d.setDate(d.getDate() + index + 1);
+    return { iso: d.toISOString().slice(0, 10), day: d.toLocaleDateString('en-IN', { weekday: 'short' }), num: d.toLocaleDateString('en-IN', { day: '2-digit' }) };
+  }), []);
 
   useEffect(() => {
-    const unsub = subscribeSalonSlotLocks(booking.salonId, booking.dateLabel, setSlotLocks);
-    return () => unsub();
-  }, [booking.salonId, booking.dateLabel]);
+    let active = true;
+    getSalonDetails(booking.salonId)
+      .then((result) => {
+        if (!active) return;
+        setSalonDetails(result);
+        const firstStaff = result?.staff[0];
+        setSelectedStaffId(firstStaff?.id);
+        if (firstStaff) setBookingStylist(firstStaff.display_name);
+      })
+      .catch((error: unknown) => { if (active) setSlotError(error instanceof Error ? error.message : 'Could not load salon.'); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [booking.salonId, setBookingStylist]);
 
+  const branch = salonDetails?.branches[0];
   useEffect(() => {
-    const id = setInterval(() => setNowMs(Date.now()), 1000);
-    return () => clearInterval(id);
-  }, []);
-
-  const isMyCurrentHold =
-    Boolean(activeSlotHold) &&
-    activeSlotHold?.salonId === booking.salonId &&
-    activeSlotHold?.dateLabel === booking.dateLabel &&
-    activeSlotHold?.stylistName === booking.stylistName &&
-    activeSlotHold?.timeSlot === booking.timeSlot &&
-    holdSecondsLeft > 0;
-
-  const getSlotStatus = (time: string) => {
-    const lockId = makeSlotLockId(booking.salonId, booking.dateLabel, time, booking.stylistName);
-    const lock = slotLocks[lockId];
-    if (!lock) return { state: 'free' as const, secondsLeft: 0 };
-    if (lock.status === 'booked') return { state: 'booked' as const, secondsLeft: 0 };
-    const leftSec = Math.max(0, Math.ceil((lock.expiresAtMs - nowMs) / 1000));
-    if (leftSec <= 0) return { state: 'free' as const, secondsLeft: 0 };
-    if (lock.holderId === slotHolderId) return { state: 'mine' as const, secondsLeft: leftSec };
-    return { state: 'held_other' as const, secondsLeft: leftSec };
-  };
-
-  const handleSelectSlot = async (time: string) => {
-    if (holdingSlot) return;
+    if (!branch?.id || booking.selectedServiceIds.length === 0 || !selectedStaffId) { setAvailability([]); return; }
+    let active = true;
+    setLoading(true);
     setSlotError(null);
-    clearSlotHoldExpiredNotice();
-    setHoldingSlot(time);
-    try {
-      const res = await holdBookingSlot({ timeSlot: time });
-      if (!res.ok) {
-        setSlotError(res.error || 'This slot is currently unavailable. Please choose another time.');
-      }
-    } finally {
-      setHoldingSlot(null);
-    }
-  };
+    getBranchAvailability({ branchId: branch.id, serviceIds: booking.selectedServiceIds, localDate: selectedDate, staffId: selectedStaffId })
+      .then((rows) => { if (active) setAvailability(rows); })
+      .catch((error: unknown) => { if (active) setSlotError(error instanceof Error ? error.message : 'Could not load availability.'); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [branch?.id, booking.selectedServiceIds, selectedDate, selectedStaffId]);
 
-  const handleContinueToReview = async () => {
-    if (holdingSlot) return;
-    setSlotError(null);
-    if (!isMyCurrentHold) {
-      setHoldingSlot(booking.timeSlot);
-      try {
-        const res = await holdBookingSlot({ timeSlot: booking.timeSlot });
-        if (!res.ok) {
-          setSlotError(res.error || 'Please pick an available slot before continuing.');
-          return;
-        }
-      } finally {
-        setHoldingSlot(null);
-      }
+  const formatSlot = (iso: string) => new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: branch?.timezone || 'Asia/Kolkata' });
+  const selectedServices = salonDetails?.services.filter((service) => booking.selectedServiceIds.includes(service.id)) ?? [];
+  const discountedAmount = Math.max(0, bookingSubtotal - bookingDiscount);
+  const handleContinueToReview = () => {
+    if (!booking.timeSlot || !selectedStaffId || !branch?.id) {
+      setSlotError('Choose a stylist and an available time first.');
+      return;
     }
     navigation.navigate('ReviewBooking');
   };
-
-  const selectedServices = BOOKING_SERVICES.filter((s) =>
-    booking.selectedServiceIds.includes(s.id)
-  );
-  const discountedAmount = Math.max(0, bookingSubtotal - bookingDiscount);
 
   return (
     <GlowBackground variant="home">
