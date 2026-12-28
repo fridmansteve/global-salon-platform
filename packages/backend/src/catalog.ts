@@ -525,3 +525,77 @@ export async function listCustomerBookings(): Promise<CustomerBookingRecord[]> {
     payment_status: paymentStatuses.get(row.id) ?? null,
   }));
 }
+
+
+export type CustomerAddress = {
+  id: string;
+  label: string;
+  formatted_address: string;
+  city: string | null;
+  state: string | null;
+  postal_code: string | null;
+  country_code: string;
+  latitude: number | null;
+  longitude: number | null;
+  is_default: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+/** Lists the signed-in customer's saved addresses. RLS limits rows to their owner. */
+export async function listCustomerAddresses(): Promise<CustomerAddress[]> {
+  const { data, error } = await getMobileSupabase()
+    .from("customer_addresses")
+    .select("id, label, formatted_address, city, state, postal_code, country_code, latitude, longitude, is_default, created_at, updated_at")
+    .order("is_default", { ascending: false })
+    .order("created_at", { ascending: false });
+  if (error) throw new Error(error.message);
+  return (data ?? []) as CustomerAddress[];
+}
+
+/** Creates a saved address for the authenticated customer. */
+export async function createCustomerAddress(input: {
+  label: string;
+  formattedAddress: string;
+  city?: string | null;
+  state?: string | null;
+  postalCode?: string | null;
+}): Promise<CustomerAddress> {
+  const label = input.label.trim();
+  const formattedAddress = input.formattedAddress.trim();
+  if (label.length < 1 || label.length > 60) throw new Error("Address label must be 1–60 characters.");
+  if (formattedAddress.length < 5 || formattedAddress.length > 500) throw new Error("Enter an address between 5 and 500 characters.");
+  const { data, error } = await getMobileSupabase()
+    .from("customer_addresses")
+    .insert({
+      label,
+      formatted_address: formattedAddress,
+      city: input.city?.trim() || null,
+      state: input.state?.trim() || null,
+      postal_code: input.postalCode?.trim() || null,
+      country_code: "IN",
+    })
+    .select("id, label, formatted_address, city, state, postal_code, country_code, latitude, longitude, is_default, created_at, updated_at")
+    .single();
+  if (error) throw new Error(error.message);
+  return data as CustomerAddress;
+}
+
+/** Sets one of the caller's own saved addresses as the default. */
+export async function setCustomerDefaultAddress(addressId: string): Promise<void> {
+  if (!addressId) throw new Error("An address is required.");
+  const { error } = await getMobileSupabase().rpc("set_customer_default_address", {
+    p_address_id: addressId,
+  });
+  if (error) throw new Error(error.message);
+}
+
+/** Deletes one of the caller's own saved addresses. */
+export async function deleteCustomerAddress(addressId: string): Promise<void> {
+  if (!addressId) throw new Error("An address is required.");
+  const { error } = await getMobileSupabase()
+    .from("customer_addresses")
+    .delete()
+    .eq("id", addressId);
+  if (error) throw new Error(error.message);
+}

@@ -265,6 +265,54 @@ export type Database = {
           },
         ]
       }
+      customer_addresses: {
+        Row: {
+          id: string
+          customer_id: string
+          label: string
+          formatted_address: string
+          city: string | null
+          state: string | null
+          postal_code: string | null
+          country_code: string
+          latitude: number | null
+          longitude: number | null
+          is_default: boolean
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          customer_id?: string
+          label: string
+          formatted_address: string
+          city?: string | null
+          state?: string | null
+          postal_code?: string | null
+          country_code?: string
+          latitude?: number | null
+          longitude?: number | null
+          is_default?: boolean
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          customer_id?: string
+          label?: string
+          formatted_address?: string
+          city?: string | null
+          state?: string | null
+          postal_code?: string | null
+          country_code?: string
+          latitude?: number | null
+          longitude?: number | null
+          is_default?: boolean
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       customer_favorites: {
         Row: {
           created_at: string
@@ -917,6 +965,10 @@ export type Database = {
           booking_status: Database["public"]["Enums"]["booking_status"]
           service_started_at: string | null
         }[]
+      }
+      set_customer_default_address: {
+        Args: { p_address_id: string }
+        Returns: { address_id: string; is_default: boolean }[]
       }
       set_customer_favorite: {
         Args: { p_salon_id: string; p_is_favorite: boolean }
