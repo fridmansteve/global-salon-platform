@@ -4,8 +4,6 @@ import * as Crypto from 'expo-crypto';
 import { BENGALURU_AREAS, type BengaluruArea } from '../data/koraData';
 import { BOOKING_SERVICES } from '../data/bookingData';
 import {
-  INITIAL_SUPPORT_TICKETS,
-  INITIAL_WALLET_TX,
   type SupportTicket,
   type WalletTx,
 } from '../data/accountData';
@@ -244,7 +242,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           setProfile({ name: '', email: '', dob: '', gender: 'Undisclosed', isBusiness: false, gstin: '', businessName: '' });
           return;
         }
-        setPhone((session.phone || '').replace(/^\\+91/, '').replace(/\\D/g, '').slice(-10));
+        setPhone((session.phone || '').replace(/^\+91/, '').replace(/\D/g, '').slice(-10));
         const remoteProfile = await loadCustomerProfile();
         if (!active) return;
         setUsernameState(remoteProfile?.username || '');
@@ -256,12 +254,18 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       }
     };
     void syncCustomerIdentity();
-    const { data: { subscription } } = getMobileSupabase().auth.onAuthStateChange(() => {
-      void Promise.resolve().then(syncCustomerIdentity);
-    });
+    let unsubscribe = () => {};
+    try {
+      const { data: { subscription } } = getMobileSupabase().auth.onAuthStateChange(() => {
+        void Promise.resolve().then(syncCustomerIdentity);
+      });
+      unsubscribe = () => subscription.unsubscribe();
+    } catch {
+      // Missing local environment configuration should not crash app startup.
+    }
     return () => {
       active = false;
-      subscription.unsubscribe();
+      unsubscribe();
     };
   }, []);
 
@@ -269,9 +273,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     let mounted = true;
     (async () => {
       try {
-        const [savedUsername, savedAreaId, started, startTsRaw, savedPartnerRaw, savedHolderId] =
+        const [savedAreaId, started, startTsRaw, savedPartnerRaw, savedHolderId] =
           await AsyncStorage.multiGet([
-            STORAGE_KEYS.username,
             STORAGE_KEYS.areaId,
             STORAGE_KEYS.sessionStarted,
             STORAGE_KEYS.sessionStartTs,
@@ -285,7 +288,6 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         } else {
           AsyncStorage.setItem(STORAGE_KEYS.slotHolderId, slotHolderClientId).catch(() => {});
         }
-        if (savedUsername[1]) setUsernameState(savedUsername[1]);
         if (savedAreaId[1]) {
           const found = BENGALURU_AREAS.find((a) => a.id === savedAreaId[1]);
           if (found) setSelectedAreaState(found);
