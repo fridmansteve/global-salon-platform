@@ -26,8 +26,9 @@ export function SelectDateTimeScreen({ navigation }: Props) {
   const [availability, setAvailability] = useState<Awaited<ReturnType<typeof getBranchAvailability>>>([]);
   const [loading, setLoading] = useState(true);
   const [slotError, setSlotError] = useState<string | null>(null);
+  const localDateKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const [selectedDate, setSelectedDate] = useState(() => {
-    const d = new Date(); d.setDate(d.getDate() + 1); return d.toISOString().slice(0, 10);
+    const d = new Date(); d.setDate(d.getDate() + 1); return localDateKey(d);
   });
   useEffect(() => {
     setBookingDate(selectedDate);
@@ -35,7 +36,7 @@ export function SelectDateTimeScreen({ navigation }: Props) {
 
   const dates = useMemo(() => Array.from({ length: 7 }, (_, index) => {
     const d = new Date(); d.setDate(d.getDate() + index + 1);
-    return { iso: d.toISOString().slice(0, 10), day: d.toLocaleDateString('en-IN', { weekday: 'short' }), num: d.toLocaleDateString('en-IN', { day: '2-digit' }) };
+    return { iso: localDateKey(d), day: d.toLocaleDateString('en-IN', { weekday: 'short' }), num: d.toLocaleDateString('en-IN', { day: '2-digit' }) };
   }), []);
 
   useEffect(() => {
