@@ -10,8 +10,9 @@ import { GlowBackground } from '../components/GlowBackground';
 import { GlowSheet } from '../components/GlowSheet';
 import { useAppState } from '../context/AppStateContext';
 import {
-  loadCustomerAuthSession, requestCustomerPhoneOtp, verifyCustomerPhoneOtp,
+  requestCustomerPhoneOtp, verifyCustomerPhoneOtp,
 } from '@deaol/backend/customer-auth';
+import { loadCustomerAuthSession } from '@deaol/backend/customer-auth';
 import type { RootStackParamList } from '../navigation/types';
 import { colors, fonts, radii, spacing, typography } from '../theme/tokens';
 
