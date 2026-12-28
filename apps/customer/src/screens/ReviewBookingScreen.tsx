@@ -1,12 +1,13 @@
-import React from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { GlowBackground } from '../components/GlowBackground';
 import { SheenSweep } from '../components/SheenSweep';
 import { useAppState } from '../context/AppStateContext';
-import { BOOKING_SERVICES, STYLIST_OPTIONS, formatINR } from '../data/bookingData';
+import { formatINR } from '../data/bookingData';
+import { getSalonDetails } from '@deaol/backend/catalog';
 import type { RootStackParamList } from '../navigation/types';
 import { colors, fonts, radii, spacing, typography } from '../theme/tokens';
 
@@ -14,29 +15,27 @@ type Props = NativeStackScreenProps<RootStackParamList, 'ReviewBooking'>;
 
 export function ReviewBookingScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets();
-  const {
-    booking,
-    setCouponApplied,
-    bookingSubtotal,
-    bookingDiscount,
-    bookingGst,
-    bookingTotalPayable,
-    activeSlotHold,
-    holdSecondsLeft,
-    slotHoldExpiredNotice,
-  } = useAppState();
+  const { booking } = useAppState();
+  const [salonDetails, setSalonDetails] = useState<Awaited<ReturnType<typeof getSalonDetails>>>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
-  const holdActive = Boolean(activeSlotHold) && holdSecondsLeft > 0;
-  const formatCountdown = (totalSec: number) => {
-    const s = Math.max(0, Math.floor(totalSec));
-    return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
-  };
+  useEffect(() => {
+    let active = true;
+    getSalonDetails(booking.salonId)
+      .then((result) => { if (active) setSalonDetails(result); })
+      .catch((error: unknown) => { if (active) setLoadError(error instanceof Error ? error.message : 'Could not load booking details.'); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [booking.salonId]);
 
-  const selectedServices = BOOKING_SERVICES.filter((s) =>
-    booking.selectedServiceIds.includes(s.id)
-  );
-  const stylistObj =
-    STYLIST_OPTIONS.find((s) => s.fullName === booking.stylistName) ?? STYLIST_OPTIONS[0];
+  const selectedServices = salonDetails?.services.filter((service) => booking.selectedServiceIds.includes(service.id)) ?? [];
+  const subtotal = selectedServices.reduce((sum, service) => sum + Number(service.price_minor) / 100, 0);
+  const currency = selectedServices[0]?.currency ?? 'INR';
+  const currencyText = (amount: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency, maximumFractionDigits: 2 }).format(amount);
+  const selectedStaff = salonDetails?.staff.find((staff) => staff.id === booking.staffId);
+  const branch = salonDetails?.branches[0];
+
 
   return (
     <GlowBackground variant="home">
@@ -71,23 +70,8 @@ export function ReviewBookingScreen({ navigation }: Props) {
             { paddingBottom: 116 + Math.max(0, insets.bottom) },
           ]}
         >
-          {/* 2-Minute Hold Countdown */}
-          {holdActive ? (
-            <View style={styles.holdPillBanner}>
-              <MaterialIcons name="lock-clock" size={16} color={colors.darkTertiary} />
-              <Text style={styles.holdPillText}>
-                Slot held for{' '}
-                <Text style={styles.holdPillTimer}>{formatCountdown(holdSecondsLeft)}</Text> ·
-                complete payment to keep it
-              </Text>
-            </View>
-          ) : slotHoldExpiredNotice ? (
-            <View style={styles.expiredBanner}>
-              <MaterialIcons name="schedule" size={16} color={colors.darkError} />
-              <Text style={styles.expiredText}>{slotHoldExpiredNotice}</Text>
-            </View>
-          ) : null}
-
+          {loading ? <Text style={styles.expiredText}>Loading live booking details…</Text> : null}
+          {loadError ? <Text style={styles.expiredText}>{loadError}</Text> : null}
           {/* Salon & Appointment Card */}
           <View style={styles.card}>
             <View style={styles.salonTopRow}>
@@ -102,23 +86,19 @@ export function ReviewBookingScreen({ navigation }: Props) {
             <View style={styles.slotRow}>
               <MaterialIcons name="calendar-today" size={14} color={colors.darkPrimary} />
               <Text style={styles.slotText}>
-                {booking.dateLabel} · {booking.timeSlot}
+                {booking.startsAt ? new Date(booking.startsAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: branch?.timezone || 'Asia/Kolkata' }) : `${booking.dateLabel} · ${booking.timeSlot}`}
               </Text>
             </View>
 
             <View style={styles.divider} />
 
             <View style={styles.stylistRow}>
-              {stylistObj.avatarUri ? (
-                <Image source={stylistObj.avatarUri} style={styles.avatar} />
-              ) : (
-                <View style={styles.avatarFallback}>
-                  <MaterialIcons name="auto-awesome" size={16} color={colors.darkPrimary} />
-                </View>
-              )}
+              <View style={styles.avatarFallback}>
+                <MaterialIcons name="person" size={16} color={colors.darkPrimary} />
+              </View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.stylistLabel}>Stylist: {booking.stylistName}</Text>
-                <Text style={styles.stylistMeta}>{stylistObj.meta}</Text>
+                <Text style={styles.stylistLabel}>Stylist: {selectedStaff?.display_name ?? booking.stylistName}</Text>
+                <Text style={styles.stylistMeta}>{branch?.name ?? booking.salonArea}</Text>
               </View>
               <Pressable onPress={() => navigation.navigate('SelectDateTime')}>
                 <Text style={styles.changeLink}>Change</Text>
@@ -142,120 +122,40 @@ export function ReviewBookingScreen({ navigation }: Props) {
               >
                 <View style={{ flex: 1, paddingRight: 10 }}>
                   <Text style={styles.svcName}>{svc.name}</Text>
-                  <Text style={styles.svcMeta}>{svc.meta}</Text>
+                  <Text style={styles.svcMeta}>{svc.duration_minutes} min</Text>
                 </View>
-                <Text style={styles.svcPrice}>{formatINR(svc.price)}</Text>
+                <Text style={styles.svcPrice}>{currencyText(Number(svc.price_minor) / 100)}</Text>
               </View>
             ))}
           </View>
 
-          {/* Offers & Coupons */}
           <View style={styles.section}>
-            <View style={styles.sectionHead}>
-              <Text style={styles.sectionTitle}>Offers & Coupons</Text>
-              <Pressable onPress={() => navigation.navigate('Offers')}>
-                <Text style={styles.changeLink}>Browse all</Text>
-              </Pressable>
-            </View>
-
-            <View style={styles.couponCard}>
-              <SheenSweep width={360} />
-              <View style={styles.couponIconBox}>
-                <MaterialIcons name="local-offer" size={18} color={colors.darkPrimary} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.couponTitle}>
-                  {booking.couponApplied
-                    ? `${booking.couponCode} applied (-${formatINR(bookingDiscount)})`
-                    : `Save up to ₹300 with ${booking.couponCode}`}
-                </Text>
-                <Text style={styles.couponSub}>
-                  {booking.couponApplied
-                    ? '20% instant discount unlocked on subtotal'
-                    : 'Tap apply to activate your first-visit coupon'}
-                </Text>
-              </View>
-              <Pressable
-                onPress={() => setCouponApplied(!booking.couponApplied)}
-                style={[
-                  styles.couponBtn,
-                  !booking.couponApplied && styles.couponBtnApply,
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.couponBtnText,
-                    !booking.couponApplied && styles.couponBtnTextApply,
-                  ]}
-                >
-                  {booking.couponApplied ? 'Remove' : `Apply ${booking.couponCode}`}
-                </Text>
-              </Pressable>
-            </View>
+            <Text style={styles.sectionTitle}>Offers & Coupons</Text>
+            <Text style={styles.couponSub}>Promotions will be applied by the booking service when eligible. Prices shown here are the live salon service prices.</Text>
           </View>
 
-          {/* Price Details */}
           <View style={styles.card}>
             <Text style={[styles.cardTitle, { marginBottom: 12 }]}>Price Details</Text>
-
             <View style={styles.priceRow}>
               <Text style={styles.priceLabel}>Service subtotal</Text>
-              <Text style={styles.priceValue}>{formatINR(bookingSubtotal)}</Text>
+              <Text style={styles.priceValue}>{currencyText(subtotal)}</Text>
             </View>
-
-            {booking.couponApplied && bookingDiscount > 0 && (
-              <View style={styles.priceRow}>
-                <Text style={[styles.priceLabel, { color: colors.darkTertiary }]}>
-                  Coupon discount ({booking.couponCode})
-                </Text>
-                <Text style={[styles.priceValue, { color: colors.darkTertiary }]}>
-                  -{formatINR(bookingDiscount)}
-                </Text>
-              </View>
-            )}
-
-            <View style={styles.priceRow}>
-              <Text style={styles.priceLabel}>GST (18% · CGST 9% + SGST 9%)</Text>
-              <Text style={styles.priceValue}>{formatINR(bookingGst)}</Text>
-            </View>
-
-            <View style={styles.divider} />
-
-            <View style={styles.totalRow}>
-              <Text style={styles.totalLabel}>Total payable</Text>
-              <Text style={styles.totalValue}>{formatINR(bookingTotalPayable)}</Text>
-            </View>
+            <Text style={styles.couponSub}>Taxes and final payable amount are calculated by the secure booking service.</Text>
           </View>
         </ScrollView>
 
-        {/* Sticky Bottom Footer */}
-        <View
-          style={[
-            styles.footer,
-            { paddingBottom: Math.max(14, insets.bottom + 8) },
-          ]}
-        >
+        <View style={[styles.footer, { paddingBottom: Math.max(14, insets.bottom + 8) }]}>
           <View>
-            <Text style={styles.footerMeta}>Total payable</Text>
-            <Text style={styles.footerTotal}>{formatINR(bookingTotalPayable)}</Text>
+            <Text style={styles.footerMeta}>Service subtotal</Text>
+            <Text style={styles.footerTotal}>{currencyText(subtotal)}</Text>
           </View>
-
           <Pressable
-            onPress={() =>
-              holdActive || !slotHoldExpiredNotice
-                ? navigation.navigate('Payment')
-                : navigation.navigate('SelectDateTime')
-            }
-            style={styles.ctaBtn}
+            onPress={() => navigation.navigate('Payment')}
+            disabled={loading || Boolean(loadError) || selectedServices.length === 0 || !booking.staffId || !booking.startsAt}
+            style={[styles.ctaBtn, (loading || Boolean(loadError) || selectedServices.length === 0 || !booking.staffId || !booking.startsAt) && { opacity: 0.5 }]}
           >
-            <Text style={styles.ctaText}>
-              {!holdActive && slotHoldExpiredNotice ? 'Re-select Slot' : 'Proceed to Pay'}
-            </Text>
-            <MaterialIcons
-              name="arrow-forward"
-              size={16}
-              color={colors.darkSurfaceContainerLowest}
-            />
+            <Text style={styles.ctaText}>Continue</Text>
+            <MaterialIcons name="arrow-forward" size={16} color={colors.darkSurfaceContainerLowest} />
           </Pressable>
         </View>
       </View>
