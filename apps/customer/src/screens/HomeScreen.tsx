@@ -28,7 +28,7 @@ import {
   type SalonTier,
 } from '../data/koraData';
 import type { RootStackParamList } from '../navigation/types';
-import { listSalonDiscovery, listActiveBranches, listActiveServices, listCustomerFavoriteSalonIds, setCustomerFavorite } from '@deaol/backend/catalog';
+import { listSalonDiscovery, listActiveBranches, listActiveServices, listCustomerFavoriteSalonIds, setCustomerFavorite, listCustomerBookings, type CustomerBookingRecord } from '@deaol/backend/catalog';
 import type { PopularSalon } from '../data/koraData';
 import {
   IMG_SALON_INDIRANAGAR,
@@ -127,8 +127,6 @@ export function HomeScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets();
   const {
     selectedArea,
-    remainingSeconds,
-    totalSessionSeconds,
     setBookingSalon,
   } = useAppState();
   const [activeTier, setActiveTier] = useState<'all' | SalonTier>('all');
@@ -138,6 +136,8 @@ export function HomeScreen({ navigation }: Props) {
   const [remoteFavoriteIds, setRemoteFavoriteIds] = useState<string[]>([]);
   const [homeLoading, setHomeLoading] = useState(true);
   const [homeError, setHomeError] = useState<string | null>(null);
+  const [recentBooking, setRecentBooking] = useState<CustomerBookingRecord | null>(null);
+  const [bookingLoading, setBookingLoading] = useState(true);
   const homeSalonImages = [
     IMG_SALON_INDIRANAGAR,
     IMG_SALON_KORAMANGALA,
@@ -194,6 +194,21 @@ export function HomeScreen({ navigation }: Props) {
     return () => { active = false; };
   }, [selectedArea.id]);
 
+  useEffect(() => {
+    let active = true;
+    listCustomerBookings()
+      .then((records) => {
+        if (active) setRecentBooking(records[0] ?? null);
+      })
+      .catch(() => {
+        if (active) setRecentBooking(null);
+      })
+      .finally(() => {
+        if (active) setBookingLoading(false);
+      });
+    return () => { active = false; };
+  }, []);
+
   const openSalon = (salon: Pick<PopularSalon, 'id' | 'name' | 'address'>) => {
     const area = salon.address.split(',')[0]?.trim() || 'Bengaluru';
     setBookingSalon(salon.name, area, salon.id);
@@ -214,79 +229,6 @@ export function HomeScreen({ navigation }: Props) {
       setHomeError(error instanceof Error ? error.message : 'Could not update your saved salons.');
     }
   };
-
-  // Live pulse dot animation
-  const pulseOpacity = useRef(new Animated.Value(1)).current;
-  const pulseScale = useRef(new Animated.Value(1)).current;
-  // Traveling dot animation along booking timeline
-  const travelProgress = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    const pulse = Animated.loop(
-      Animated.sequence([
-        Animated.parallel([
-          Animated.timing(pulseOpacity, {
-            toValue: 0.4,
-            duration: 700,
-            easing: Easing.inOut(Easing.ease),
-            useNativeDriver: true,
-          }),
-          Animated.timing(pulseScale, {
-            toValue: 0.8,
-            duration: 700,
-            easing: Easing.inOut(Easing.ease),
-            useNativeDriver: true,
-          }),
-        ]),
-        Animated.parallel([
-          Animated.timing(pulseOpacity, {
-            toValue: 1,
-            duration: 700,
-            easing: Easing.inOut(Easing.ease),
-            useNativeDriver: true,
-          }),
-          Animated.timing(pulseScale, {
-            toValue: 1,
-            duration: 700,
-            easing: Easing.inOut(Easing.ease),
-            useNativeDriver: true,
-          }),
-        ]),
-      ])
-    );
-
-    const travel = Animated.loop(
-      Animated.timing(travelProgress, {
-        toValue: 1,
-        duration: 2600,
-        easing: Easing.inOut(Easing.ease),
-        useNativeDriver: true,
-      })
-    );
-
-    pulse.start();
-    travel.start();
-    return () => {
-      pulse.stop();
-      travel.stop();
-    };
-  }, [pulseOpacity, pulseScale, travelProgress]);
-
-  const filteredSalons = useMemo(() => {
-    if (activeTier === 'all') return homeSalons;
-    return homeSalons.filter((salon) => salon.tier === activeTier);
-  }, [activeTier, homeSalons]);
-
-  const formattedTimer = useMemo(() => {
-    const mins = Math.floor(remainingSeconds / 60);
-    const secs = remainingSeconds % 60;
-    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-  }, [remainingSeconds]);
-
-  const progressPct = Math.min(
-    100,
-    Math.max(8, ((totalSessionSeconds - remainingSeconds) / totalSessionSeconds) * 100)
-  );
 
   const handleBannerScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const x = e.nativeEvent.contentOffset.x;
@@ -489,7 +431,7 @@ export function HomeScreen({ navigation }: Props) {
           </View>
         </View>
 
-        {/* Recent Booking + Stylist Card */}
+        {/* Recent Booking */}
         <View style={[styles.sectionPadded, { gap: spacing.gutterSm }]}>
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>Recent Booking</Text>
@@ -498,155 +440,40 @@ export function HomeScreen({ navigation }: Props) {
             </Pressable>
           </View>
 
-          <View style={{ gap: 8 }}>
+          {recentBooking ? (
+            <Pressable onPress={() => navigation.navigate('Bookings')} style={styles.bookingCard}>
+              <Text style={styles.bookingDate}>
+                {new Date(recentBooking.starts_at).toLocaleString('en-IN', {
+                  weekday: 'short',
+                  day: 'numeric',
+                  month: 'short',
+                  hour: '2-digit',
+                  minute: '2-digit',
+                  timeZone: recentBooking.timezone,
+                })}
+              </Text>
+              <Text style={styles.bookingSalon}>
+                {recentBooking.salon?.display_name || 'Salon appointment'}
+              </Text>
+              <Text style={styles.trendingMeta}>
+                {[recentBooking.branch?.locality, recentBooking.branch?.city]
+                  .filter(Boolean)
+                  .join(', ')} · {recentBooking.status.replace(/_/g, ' ')}
+              </Text>
+            </Pressable>
+          ) : (
             <View style={styles.bookingCard}>
-              <View style={styles.bookingTopRow}>
-                <Pressable
-                  onPress={() => navigation.navigate('BookingDetails')}
-                  style={{ flex: 1, gap: 4 }}
-                >
-                  <Text style={styles.bookingDate}>Today, 23 Dec</Text>
-                  <Text style={styles.bookingSalon}>Atelier Hair Studio</Text>
-                </Pressable>
-                <View style={styles.bookingIconsRow}>
-                  <Pressable
-                    onPress={() =>
-                      navigation.navigate('SalonDetails', {
-                        salonName: 'Atelier Hair Studio',
-                      })
-                    }
-                    accessibilityLabel="Salon services"
-                    style={styles.squareActionBtn}
-                  >
-                    <MaterialIcons
-                      name="content-cut"
-                      size={18}
-                      color={colors.darkOnSurface}
-                    />
-                  </Pressable>
-                  <Pressable
-                    onPress={() => navigation.navigate('BookingDetails')}
-                    accessibilityLabel="Booking QR and OTP"
-                    style={styles.squareActionBtn}
-                  >
-                    <MaterialIcons
-                      name="qr-code-2"
-                      size={18}
-                      color={colors.darkOnSurface}
-                    />
-                  </Pressable>
-                </View>
-              </View>
-
-              <Pressable
-                onPress={() => navigation.navigate('BookingDetails')}
-                style={styles.timelineBanner}
-              >
-                <LinearGradient
-                  colors={['#1C1917', '#292524', '#443E3A', '#292524', '#1C1917']}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
-                  style={StyleSheet.absoluteFill}
-                />
-                <SheenSweep width={320} />
-                <View style={styles.timelineEndpoint}>
-                  <Text style={styles.timelineLabel}>Check-in</Text>
-                  <Text style={styles.timelineTime}>03:30</Text>
-                </View>
-
-                <View style={styles.timelineCenter}>
-                  <View style={styles.liveRow}>
-                    <Animated.View
-                      style={[
-                        styles.liveDot,
-                        { opacity: pulseOpacity, transform: [{ scale: pulseScale }] },
-                      ]}
-                    />
-                    <Text style={styles.timerText}>{formattedTimer}</Text>
-                  </View>
-                  <View
-                    style={styles.progressTrackWrap}
-                    onLayout={(e) => setTimelineWidth(e.nativeEvent.layout.width)}
-                  >
-                    <View style={styles.dashedLine}>
-                      <View
-                        style={[
-                          styles.progressFill,
-                          { width: `${progressPct.toFixed(1)}%` },
-                        ]}
-                      />
-                    </View>
-                    <Animated.View
-                      style={[
-                        styles.travelDot,
-                        {
-                          opacity: travelingDotOpacity,
-                          transform: [{ translateX: travelingDotX }],
-                        },
-                      ]}
-                    />
-                    <MaterialIcons
-                      name="chevron-right"
-                      size={14}
-                      color="rgba(245, 241, 236, 0.85)"
-                      style={{ marginLeft: -4 }}
-                    />
-                  </View>
-                </View>
-
-                <View style={[styles.timelineEndpoint, { alignItems: 'flex-end' }]}>
-                  <Text style={styles.timelineLabel}>Finish</Text>
-                  <Text style={styles.timelineTime}>04:15</Text>
-                </View>
+              <Text style={styles.bookingSalon}>
+                {bookingLoading ? 'Loading your bookings…' : 'Your next salon visit starts here'}
+              </Text>
+              <Text style={styles.trendingMeta}>
+                Your confirmed appointments will appear here.
+              </Text>
+              <Pressable onPress={() => navigation.navigate('Discover')} style={styles.bookNowBtn}>
+                <Text style={styles.bookNowBtnText}>Explore salons</Text>
               </Pressable>
             </View>
-
-            {/* Stylist Card */}
-            <View style={styles.stylistCard}>
-              <Pressable
-                onPress={() =>
-                  navigation.navigate('SalonDetails', {
-                    salonName: 'Atelier Hair Studio',
-                  })
-                }
-                style={styles.stylistLeft}
-              >
-                <Image
-                  source={STYLIST_AVATAR_URI}
-                  style={styles.stylistAvatar}
-                />
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.stylistName} numberOfLines={1}>
-                    Ananya Sharma
-                  </Text>
-                  <Text style={styles.stylistRole} numberOfLines={1}>
-                    Senior Stylist
-                  </Text>
-                </View>
-              </Pressable>
-
-              <View style={styles.stylistActions}>
-                <Pressable
-                  onPress={() => navigation.navigate('StylistChat')}
-                  accessibilityLabel="Message stylist"
-                  style={styles.chatBtn}
-                >
-                  <MaterialIcons
-                    name="chat-bubble"
-                    size={16}
-                    color={colors.darkSurfaceContainerLowest}
-                  />
-                </Pressable>
-                <Pressable
-                  onPress={() => navigation.navigate('BookingDetails')}
-                  accessibilityLabel="Call salon"
-                  style={styles.callBtn}
-                >
-                  <MaterialIcons name="call" size={17} color={colors.darkOnSurface} />
-                </Pressable>
-              </View>
-            </View>
-          </View>
+          )}
         </View>
 
         {/* Trending Near You */}
