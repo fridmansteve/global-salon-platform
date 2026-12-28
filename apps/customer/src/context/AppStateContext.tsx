@@ -80,7 +80,7 @@ interface AppStateContextValue {
   totalSessionSeconds: number;
   booking: BookingDraft;
   toggleBookingService: (serviceId: string) => void;
-  setBookingSalon: (name: string, area?: string) => void;
+  setBookingSalon: (name: string, area?: string, salonId?: string) => void;
   setBookingStylist: (name: string) => void;
   setBookingDate: (label: string) => void;
   setBookingTime: (slot: string) => void;
@@ -432,17 +432,22 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     }));
   }, []);
 
-  const setBookingSalon = useCallback((salonName: string, salonArea = 'Indiranagar') => {
+  const setBookingSalon = useCallback((salonName: string, salonArea = 'Indiranagar', stableSalonId?: string) => {
     const slug = salonName
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '_')
       .replace(/^_|_$/g, '')
       .slice(0, 48);
+    const nextSalonId = stableSalonId || slug || 'atelier_hair_studio';
     setBooking((prev) => ({
       ...prev,
-      salonId: slug || 'atelier_hair_studio',
+      salonId: nextSalonId,
       salonName,
       salonArea,
+      // Never carry service IDs from a different salon into a new booking.
+      selectedServiceIds: prev.salonId === nextSalonId ? prev.selectedServiceIds : [],
+      stylistName: '',
+      timeSlot: '',
     }));
   }, []);
 
