@@ -167,7 +167,7 @@ export function SelectDateTimeScreen({ navigation }: Props) {
                 );
               })}
             </View>
-            {!loading && salonDetails?.staff.length === 0 ? <Text style={styles.serviceMeta}>No bookable stylists are listed for this salon yet.</Text> : null}
+            {!loading && salonDetails?.staff.length === 0 ? <Text style={styles.recapMeta}>No bookable stylists are listed for this salon yet.</Text> : null}
           </View>
 
           {/* Live date selection */}
@@ -198,8 +198,8 @@ export function SelectDateTimeScreen({ navigation }: Props) {
           {/* Supabase availability snapshot */}
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Available Times</Text>
-            {loading ? <Text style={styles.serviceMeta}>Checking live availability…</Text> : null}
-            {!loading && availability.length === 0 ? <Text style={styles.serviceMeta}>No available times for this date and stylist. Try another date or stylist.</Text> : null}
+            {loading ? <Text style={styles.recapMeta}>Checking live availability…</Text> : null}
+            {!loading && availability.length === 0 ? <Text style={styles.recapMeta}>No available times for this date and stylist. Try another date or stylist.</Text> : null}
             <View style={styles.slotGrid}>
               {availability.map((slot) => {
                 const time = formatSlot(slot.starts_at);
