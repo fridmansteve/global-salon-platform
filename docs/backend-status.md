@@ -47,3 +47,14 @@
 - Inspected the live `public.profiles` schema and confirmed the required `display_name`, `phone_e164`, and `username` columns, self-only SELECT/INSERT/UPDATE RLS policies, and case-insensitive username uniqueness index are present.
 - Security advisor currently reports one warning: leaked-password protection is disabled. This is not a blocker specific to phone OTP, but should be reviewed before enabling password-based authentication.
 - No authenticated customer profile update has been exercised with a real test user. No app typecheck, Expo build, or end-to-end test has been run. Legacy Firebase Auth/Firestore imports remain in the customer source and are still used by other screens and booking/profile state; the app is not yet fully migrated to Supabase.
+
+
+### Customer favorites Supabase command
+
+- Added migration `20261228213000_customer_favorites_command.sql` and applied it to the new Deaol Supabase project.
+- Added `private.set_customer_favorite(uuid, boolean)` as a fixed-search-path SECURITY DEFINER command that derives the customer ID from `auth.uid()`, validates that the target salon is active, and inserts/deletes only the caller's own favorite.
+- Added a public SECURITY INVOKER wrapper. Anonymous execution is revoked; authenticated execution is granted. The underlying table remains without direct client write policies.
+- Added `listCustomerFavoriteSalonIds()` and `setCustomerFavorite()` to `packages/backend/src/catalog.ts`.
+- Verified function privileges: anon cannot execute either function; authenticated can. Security advisor continues to report only the existing leaked-password-protection warning.
+- The legacy Favorites UI and AppState still use mock salon IDs/local state, so they are deliberately not wired to these UUID-based database methods yet. First migrate salon discovery/details to real Supabase salon and branch IDs, then connect favorite buttons without mixing mock IDs with production identifiers.
+- No authenticated favorite mutation was exercised with a test user; this is database and adapter foundation only.
