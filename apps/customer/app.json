@@ -1,0 +1,35 @@
+{
+  "expo": {
+    "name": "Deaol",
+    "slug": "deaol-customer",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#090808",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "in.deaol.customer",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "Deaol uses your location to show salons and availability near you."
+      }
+    },
+    "android": {
+      "package": "in.deaol.customer",
+      "backgroundColor": "#090808",
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION"
+      ]
+    },
+    "plugins": [
+      "expo-font",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Deaol uses your location to show salons and availability near you."
+        }
+      ]
+    ]
+  }
+}

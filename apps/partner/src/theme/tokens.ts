@@ -1,0 +1,171 @@
+export const colors = {
+  // Base Glow Background
+  glowBase: '#090808',
+  glowTerracotta: 'rgba(228, 153, 125, 0.18)',
+  glowTerracottaSheet: 'rgba(228, 153, 125, 0.16)',
+  glowTerracottaBottom: 'rgba(228, 153, 125, 0.14)',
+  glowTerracottaSheetBottom: 'rgba(228, 153, 125, 0.13)',
+  glowTerracottaSoft: 'rgba(228, 153, 125, 0.11)',
+  glowTeal: 'rgba(140, 211, 204, 0.09)',
+
+  // Status
+  success: '#1E6B52',
+  onSuccess: '#FFFFFF',
+  successContainer: '#E3F3EC',
+  onSuccessContainer: '#134736',
+  warning: '#9A6300',
+  onWarning: '#FFFFFF',
+  warningContainer: '#FFF3D6',
+  onWarningContainer: '#664000',
+
+  // Dark tokens (primary Kora Partner design system)
+  darkPrimary: '#E4997D',
+  darkOnPrimary: '#4A1E0C',
+  darkPrimaryContainer: '#9A5B43',
+  darkOnPrimaryContainer: '#FFE9E2',
+  darkSecondary: '#D8B0A1',
+  darkOnSecondary: '#442A20',
+  darkSecondaryContainer: '#5D4035',
+  darkOnSecondaryContainer: '#F2E6E0',
+  darkTertiary: '#8CD3CC',
+  darkOnTertiary: '#003734',
+  darkTertiaryContainer: '#1B6963',
+  darkOnTertiaryContainer: '#E0F2F0',
+  darkError: '#FFB4AB',
+  darkOnError: '#690005',
+  darkErrorContainer: '#93000A',
+  darkOnErrorContainer: '#FFDAD6',
+  darkBackground: '#171412',
+  darkOnBackground: '#F5F1EC',
+  darkSurface: '#171412',
+  darkSurfaceDim: '#120F0E',
+  darkSurfaceBright: '#2E2926',
+  darkSurfaceContainerLowest: '#120F0E',
+  darkSurfaceContainerLow: '#1F1B18',
+  darkSurfaceContainer: '#26211E',
+  darkSurfaceContainerHigh: '#302A26',
+  darkSurfaceContainerHighest: '#3B3430',
+  darkOnSurface: '#F5F1EC',
+  darkSurfaceVariant: '#3B3430',
+  darkOnSurfaceVariant: '#C7BDB7',
+  darkOutline: '#9C918A',
+  darkOutlineVariant: '#3B3430',
+  darkInverseSurface: '#F5F1EC',
+  darkInverseOnSurface: '#1C1917',
+  darkInversePrimary: '#7D442D',
+} as const;
+
+export const spacing = {
+  gutterXs: 4,
+  gutterSm: 8,
+  gutterMd: 16,
+  gutterLg: 24,
+  gutterXl: 32,
+  section: 40,
+  pageMargin: 16,
+} as const;
+
+export const radii = {
+  sm: 4,
+  default: 8,
+  md: 10,
+  lg: 12,
+  xl: 16,
+  sheet: 24,
+  full: 9999,
+} as const;
+
+export const fonts = {
+  regular: 'DMSans_400Regular',
+  medium: 'DMSans_500Medium',
+  semiBold: 'DMSans_600SemiBold',
+  bold: 'DMSans_700Bold',
+  monoMedium: 'DMMono_500Medium',
+} as const;
+
+export const typography = {
+  displayLg: {
+    fontFamily: fonts.bold,
+    fontSize: 36,
+    lineHeight: 44,
+    letterSpacing: -0.75,
+  },
+  displayLgMobile: {
+    fontFamily: fonts.bold,
+    fontSize: 28,
+    lineHeight: 36,
+    letterSpacing: -0.5,
+  },
+  headlineLg: {
+    fontFamily: fonts.bold,
+    fontSize: 24,
+    lineHeight: 32,
+    letterSpacing: -0.3,
+  },
+  headlineMd: {
+    fontFamily: fonts.bold,
+    fontSize: 20,
+    lineHeight: 28,
+    letterSpacing: -0.2,
+  },
+  titleLg: {
+    fontFamily: fonts.bold,
+    fontSize: 18,
+    lineHeight: 24,
+    letterSpacing: -0.1,
+  },
+  titleMd: {
+    fontFamily: fonts.bold,
+    fontSize: 16,
+    lineHeight: 22,
+    letterSpacing: 0,
+  },
+  bodyLg: {
+    fontFamily: fonts.regular,
+    fontSize: 15,
+    lineHeight: 22,
+    letterSpacing: 0,
+  },
+  bodyMd: {
+    fontFamily: fonts.regular,
+    fontSize: 14,
+    lineHeight: 20,
+    letterSpacing: 0,
+  },
+  bodySm: {
+    fontFamily: fonts.regular,
+    fontSize: 12,
+    lineHeight: 16,
+    letterSpacing: 0.1,
+  },
+  labelLg: {
+    fontFamily: fonts.bold,
+    fontSize: 14,
+    lineHeight: 20,
+    letterSpacing: 0.1,
+  },
+  labelMd: {
+    fontFamily: fonts.bold,
+    fontSize: 12,
+    lineHeight: 16,
+    letterSpacing: 0.2,
+  },
+  labelSm: {
+    fontFamily: fonts.bold,
+    fontSize: 12,
+    lineHeight: 14,
+    letterSpacing: 0.3,
+  },
+  monoLg: {
+    fontFamily: fonts.monoMedium,
+    fontSize: 24,
+    lineHeight: 32,
+    letterSpacing: 4,
+  },
+  monoMd: {
+    fontFamily: fonts.monoMedium,
+    fontSize: 13,
+    lineHeight: 18,
+    letterSpacing: 0.5,
+  },
+} as const;

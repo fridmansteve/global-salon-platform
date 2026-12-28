@@ -1,0 +1,34 @@
+{
+  "expo": {
+    "name": "Kora Partner",
+    "slug": "kora-partner",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#090808",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "in.korasalon.partner",
+      "infoPlist": {
+        "NSCameraUsageDescription": "Kora Partner uses your camera to scan customer check-in QR passes."
+      }
+    },
+    "android": {
+      "package": "in.korasalon.partner",
+      "backgroundColor": "#090808",
+      "permissions": [
+        "CAMERA"
+      ]
+    },
+    "plugins": [
+      "expo-font",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Kora Partner uses your camera to scan customer check-in QR passes."
+        }
+      ]
+    ]
+  }
+}
