@@ -13,68 +13,8 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Payment'>;
 
 export function PaymentScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets();
-  const {
-    booking,
-    setPaymentOptionId,
-    bookingTotalPayable,
-    completeBookingCheckout,
-    activeSlotHold,
-    holdSecondsLeft,
-    slotHoldExpiredNotice,
-  } = useAppState();
-  const [paying, setPaying] = useState(false);
-  const [confirmingSalonPay, setConfirmingSalonPay] = useState(false);
-  const [payError, setPayError] = useState<string | null>(null);
+  const { bookingTotalPayable } = useAppState();
 
-  const holdActive = Boolean(activeSlotHold) && holdSecondsLeft > 0;
-  const formatCountdown = (totalSec: number) => {
-    const s = Math.max(0, Math.floor(totalSec));
-    return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
-  };
-
-  const handlePayNow = async () => {
-    if (paying || confirmingSalonPay) return;
-    if (!holdActive && slotHoldExpiredNotice) {
-      navigation.navigate('SelectDateTime');
-      return;
-    }
-    setPayError(null);
-    setPaying(true);
-    try {
-      const res = await completeBookingCheckout('online');
-      if (!res.ok) {
-        setPayError(res.error || 'Payment verification failed. Please retry.');
-        return;
-      }
-      navigation.navigate('BookingConfirmation');
-    } catch (err) {
-      setPayError(err instanceof Error ? err.message : 'Unable to process payment');
-    } finally {
-      setPaying(false);
-    }
-  };
-
-  const handlePayAtSalon = async () => {
-    if (paying || confirmingSalonPay) return;
-    if (!holdActive && slotHoldExpiredNotice) {
-      navigation.navigate('SelectDateTime');
-      return;
-    }
-    setPayError(null);
-    setConfirmingSalonPay(true);
-    try {
-      const res = await completeBookingCheckout('salon');
-      if (!res.ok) {
-        setPayError(res.error || 'This slot is no longer available. Please pick another time.');
-        return;
-      }
-      navigation.navigate('BookingConfirmation');
-    } catch (err) {
-      setPayError(err instanceof Error ? err.message : 'Unable to confirm booking');
-    } finally {
-      setConfirmingSalonPay(false);
-    }
-  };
 
   return (
     <GlowBackground variant="home">
@@ -113,118 +53,27 @@ export function PaymentScreen({ navigation }: Props) {
             { paddingBottom: 112 + Math.max(0, insets.bottom) },
           ]}
         >
-          {holdActive ? (
-            <View style={styles.holdBanner}>
-              <MaterialIcons name="lock-clock" size={16} color={colors.darkTertiary} />
-              <Text style={styles.holdBannerText}>
-                {booking.timeSlot} locked for you ·{' '}
-                <Text style={styles.holdBannerTimer}>{formatCountdown(holdSecondsLeft)}</Text> left
-              </Text>
-            </View>
-          ) : slotHoldExpiredNotice ? (
-            <View style={styles.expiredBanner}>
-              <MaterialIcons name="schedule" size={16} color={colors.darkError} />
-              <Text style={styles.expiredBannerText}>{slotHoldExpiredNotice}</Text>
-            </View>
-          ) : null}
-
-          {PAYMENT_GROUPS.map((group) => (
-            <View key={group.title} style={styles.groupSection}>
-              <Text style={styles.groupLabel}>{group.title}</Text>
-              <View style={styles.groupCard}>
-                {group.options.map((opt, idx) => {
-                  const selected = booking.paymentOptionId === opt.id;
-                  return (
-                    <Pressable
-                      key={opt.id}
-                      onPress={() => setPaymentOptionId(opt.id)}
-                      style={[
-                        styles.optionRow,
-                        idx > 0 && styles.optionDivider,
-                        selected && styles.optionRowSelected,
-                      ]}
-                    >
-                      <View style={styles.optionIconBox}>
-                        <MaterialIcons
-                          name={opt.icon}
-                          size={20}
-                          color={selected ? colors.darkPrimary : colors.darkOnSurfaceVariant}
-                        />
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.optionTitle}>{opt.title}</Text>
-                        <Text style={styles.optionSub}>{opt.subtitle}</Text>
-                      </View>
-                      <View style={[styles.radioOuter, selected && styles.radioOuterSelected]}>
-                        {selected && <View style={styles.radioInner} />}
-                      </View>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            </View>
-          ))}
-
-          {/* Security Note */}
           <View style={styles.securityCard}>
             <MaterialIcons name="verified-user" size={18} color={colors.darkTertiary} />
             <Text style={styles.securityText}>
-              100% secure RBI-compliant payments. Free cancellation up to 2 hours before slot.
+              Secure Razorpay checkout is being connected. Payments are temporarily unavailable; no money will be charged from this screen.
             </Text>
           </View>
+
 
           {payError ? (
             <Text style={{ ...typography.bodySm, color: colors.darkError }}>{payError}</Text>
           ) : null}
         </ScrollView>
 
-        {/* Sticky Bottom Footer */}
-        <View
-          style={[
-            styles.footer,
-            { paddingBottom: Math.max(14, insets.bottom + 8) },
-          ]}
-        >
+        <View style={[styles.footer, { paddingBottom: Math.max(14, insets.bottom + 8) }]}>
           <View style={styles.footerActions}>
-            <Pressable
-              onPress={() => {
-                void handlePayNow();
-              }}
-              disabled={paying || confirmingSalonPay}
-              style={[styles.payBtn, (paying || confirmingSalonPay) && { opacity: 0.7 }]}
-            >
-              <MaterialIcons
-                name={paying ? 'sync' : !holdActive && slotHoldExpiredNotice ? 'event-available' : 'lock'}
-                size={16}
-                color={colors.darkSurfaceContainerLowest}
-              />
-              <Text style={styles.payBtnText}>
-                {paying
-                  ? 'Verifying Payment...'
-                  : !holdActive && slotHoldExpiredNotice
-                  ? 'Re-select Available Slot'
-                  : `Pay ${formatINR(bookingTotalPayable)}`}
-              </Text>
-            </Pressable>
-
-            <Pressable
-              onPress={() => {
-                void handlePayAtSalon();
-              }}
-              disabled={paying || confirmingSalonPay || (!holdActive && Boolean(slotHoldExpiredNotice))}
-              style={[
-                styles.salonPayBtn,
-                (paying || confirmingSalonPay || (!holdActive && Boolean(slotHoldExpiredNotice))) && {
-                  opacity: 0.6,
-                },
-              ]}
-            >
-              <MaterialIcons name="storefront" size={16} color={colors.darkOnSurface} />
-              <Text style={styles.salonPayBtnText}>
-                {confirmingSalonPay
-                  ? 'Reserving Chair...'
-                  : 'Pay at Salon (Confirm with QR)'}
-              </Text>
+            <View style={[styles.payBtn, { opacity: 0.55 }]}>
+              <MaterialIcons name="lock" size={16} color={colors.darkSurfaceContainerLowest} />
+              <Text style={styles.payBtnText}>Payments not available yet</Text>
+            </View>
+            <Pressable onPress={() => navigation.goBack()} style={styles.salonPayBtn}>
+              <Text style={styles.salonPayBtnText}>Back to booking review</Text>
             </Pressable>
           </View>
         </View>
