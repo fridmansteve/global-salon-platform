@@ -870,7 +870,48 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      get_branch_availability: {
+        Args: {
+          p_branch_id: string
+          p_service_ids: string[]
+          p_local_date: string
+          p_staff_id?: string | null
+        }
+        Returns: {
+          staff_id: string
+          starts_at: string
+          ends_at: string
+          duration_minutes: number
+          timezone: string
+        }[]
+      }
+      cancel_booking: {
+        Args: { p_booking_id: string; p_reason?: string | null }
+        Returns: {
+          booking_id: string
+          booking_status: Database["public"]["Enums"]["booking_status"]
+          cancelled_at: string
+          cancelled_by_user_id: string
+          replayed: boolean
+        }[]
+      }
+      issue_booking_checkin_code: {
+        Args: { p_booking_id: string }
+        Returns: { booking_id: string; checkin_code: string; expires_at: string }[]
+      }
+      verify_booking_checkin: {
+        Args: { p_booking_id: string; p_code: string }
+        Returns: {
+          booking_id: string
+          booking_status: Database["public"]["Enums"]["booking_status"]
+          service_started_at: string | null
+          attempts_remaining: number
+        }[]
+      }
+      set_customer_favorite: {
+        Args: { p_salon_id: string; p_is_favorite: boolean }
+        Returns: { salon_id: string; is_favorite: boolean }[]
+      }
     }
     Enums: {
       booking_status:
