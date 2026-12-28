@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -19,8 +19,6 @@ export function SelectDateTimeScreen({ navigation }: Props) {
     setBookingStylist,
     setBookingDate,
     setBookingTime,
-    bookingSubtotal,
-    bookingDiscount,
   } = useAppState();
 
   const [salonDetails, setSalonDetails] = useState<Awaited<ReturnType<typeof getSalonDetails>>>(null);
@@ -31,6 +29,10 @@ export function SelectDateTimeScreen({ navigation }: Props) {
   const [selectedDate, setSelectedDate] = useState(() => {
     const d = new Date(); d.setDate(d.getDate() + 1); return d.toISOString().slice(0, 10);
   });
+  useEffect(() => {
+    setBookingDate(selectedDate);
+  }, [selectedDate, setBookingDate]);
+
   const dates = useMemo(() => Array.from({ length: 7 }, (_, index) => {
     const d = new Date(); d.setDate(d.getDate() + index + 1);
     return { iso: d.toISOString().slice(0, 10), day: d.toLocaleDateString('en-IN', { weekday: 'short' }), num: d.toLocaleDateString('en-IN', { day: '2-digit' }) };
@@ -66,7 +68,6 @@ export function SelectDateTimeScreen({ navigation }: Props) {
 
   const formatSlot = (iso: string) => new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: branch?.timezone || 'Asia/Kolkata' });
   const selectedServices = salonDetails?.services.filter((service) => booking.selectedServiceIds.includes(service.id)) ?? [];
-  const discountedAmount = Math.max(0, bookingSubtotal - bookingDiscount);
   const handleContinueToReview = () => {
     if (!booking.timeSlot || !selectedStaffId || !branch?.id) {
       setSlotError('Choose a stylist and an available time first.');
