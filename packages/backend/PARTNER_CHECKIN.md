@@ -8,6 +8,7 @@ The partner app must authenticate with the Deaol Supabase project before invokin
 - Verify with `verifyPartnerPhoneOtp(indianTenDigitPhone, code)`.
 - The verification helper signs out accounts that do not have an active salon membership.
 - Load available studios with `listPartnerSalonMemberships()`; do not trust a salon ID stored in local state without checking membership.
+- Load the booking list with `listPartnerCheckinBookings(salonId)`. After a check-in attempt, refresh one booking with `getPartnerCheckinBooking(bookingId)`; its `service_started_at` is the authoritative timer start.
 
 ## Select the booking before OTP verification
 
