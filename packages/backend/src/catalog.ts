@@ -260,6 +260,21 @@ export async function verifyBookingCheckin(input: {
   return result as VerifyBookingCheckinResult;
 }
 
+/**
+ * Parses the customer booking-pass QR payload and verifies its one-time token
+ * through the authenticated partner RPC. The QR content is untrusted input;
+ * the database validates salon membership, booking status, expiry and token.
+ */
+export async function verifyPartnerCheckinQrPayload(rawPayload: string): Promise<Omit<VerifyBookingCheckinResult, "attempts_remaining">> {
+  if (!rawPayload || rawPayload.length > 2048) throw new Error("Invalid QR check-in payload.");
+  let parsed: unknown;
+  try { parsed = JSON.parse(rawPayload); } catch { throw new Error("This is not a valid Deaol booking QR code."); }
+  if (!parsed || typeof parsed !== "object") throw new Error("This is not a valid Deaol booking QR code.");
+  const payload = parsed as Record<string, unknown>;
+  if (payload.v !== 1 || typeof payload.booking_id !== "string" || typeof payload.token !== "string") throw new Error("Unsupported booking QR format.");
+  return verifyBookingCheckinQr({ bookingId: payload.booking_id, qrToken: payload.token });
+}
+
 /** Verifies the one-time QR token for an active member of the booking's salon. */
 export async function verifyBookingCheckinQr(input: {
   bookingId: string;
