@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useState, useCallback, useMemo } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Crypto from 'expo-crypto';
 import { BENGALURU_AREAS, POPULAR_SALONS, type BengaluruArea } from '../data/koraData';
 import { BOOKING_SERVICES, DATE_OPTIONS, STYLIST_OPTIONS } from '../data/bookingData';
 import {
@@ -47,6 +48,7 @@ export interface BookingDraft {
   qrToken: string;
   salonId: string;
   branchId?: string;
+  bookingRequestKey?: string;
   salonName: string;
   salonArea: string;
   selectedServiceIds: string[];
@@ -85,6 +87,7 @@ interface AppStateContextValue {
   toggleBookingService: (serviceId: string) => void;
   setBookingSalon: (name: string, area?: string, salonId?: string) => void;
   setBookingBranch: (branchId: string) => void;
+  getBookingIdempotencyKey: () => Promise<string>;
   setBookingStylist: (name: string, staffId?: string) => void;
   setBookingDate: (label: string) => void;
   setBookingTime: (slot: string, startsAt?: string) => void;
@@ -433,6 +436,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       selectedServiceIds: prev.selectedServiceIds.includes(serviceId)
         ? prev.selectedServiceIds.filter((id) => id !== serviceId)
         : [...prev.selectedServiceIds, serviceId],
+      bookingRequestKey: undefined,
     }));
   }, []);
 
@@ -447,6 +451,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       ...prev,
       salonId: nextSalonId,
       branchId: prev.salonId === nextSalonId ? prev.branchId : undefined,
+      bookingRequestKey: undefined,
       salonName,
       salonArea,
       // Never carry service IDs from a different salon into a new booking.
@@ -459,19 +464,33 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const setBookingBranch = useCallback((branchId: string) => {
-    setBooking((prev) => ({ ...prev, branchId }));
+    setBooking((prev) => prev.branchId === branchId ? prev : ({ ...prev, branchId, bookingRequestKey: undefined }));
   }, []);
 
+  const getBookingIdempotencyKey = useCallback(async (): Promise<string> => {
+    if (booking.bookingRequestKey) return booking.bookingRequestKey;
+    const storageKey = 'deaol_booking_request_key';
+    const persisted = await AsyncStorage.getItem(storageKey);
+    if (persisted) {
+      setBooking((prev) => prev.bookingRequestKey ? prev : ({ ...prev, bookingRequestKey: persisted }));
+      return persisted;
+    }
+    const key = Crypto.randomUUID();
+    await AsyncStorage.setItem(storageKey, key);
+    setBooking((prev) => prev.bookingRequestKey ? prev : ({ ...prev, bookingRequestKey: key }));
+    return key;
+  }, [booking.bookingRequestKey]);
+
   const setBookingStylist = useCallback((stylistName: string, staffId?: string) => {
-    setBooking((prev) => ({ ...prev, stylistName, staffId, timeSlot: '', startsAt: undefined }));
+    setBooking((prev) => ({ ...prev, stylistName, staffId, timeSlot: '', startsAt: undefined, bookingRequestKey: undefined }));
   }, []);
 
   const setBookingDate = useCallback((dateLabel: string) => {
-    setBooking((prev) => ({ ...prev, dateLabel }));
+    setBooking((prev) => ({ ...prev, dateLabel, bookingRequestKey: undefined }));
   }, []);
 
   const setBookingTime = useCallback((timeSlot: string, startsAt?: string) => {
-    setBooking((prev) => ({ ...prev, timeSlot, startsAt }));
+    setBooking((prev) => ({ ...prev, timeSlot, startsAt, bookingRequestKey: undefined }));
   }, []);
 
   const setCouponApplied = useCallback((couponApplied: boolean) => {
@@ -886,6 +905,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         toggleBookingService,
         setBookingSalon,
         setBookingBranch,
+        getBookingIdempotencyKey,
         setBookingStylist,
         setBookingDate,
         setBookingTime,
