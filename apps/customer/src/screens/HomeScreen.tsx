@@ -22,7 +22,6 @@ import { useAppState } from '../context/AppStateContext';
 import {
   CURATED_COLLECTIONS,
   PROMO_BANNERS,
-  SALON_TIERS,
   SERVICE_CATEGORIES,
   STYLIST_AVATAR_URI,
   USER_AVATAR_URI,
@@ -681,7 +680,7 @@ export function HomeScreen({ navigation }: Props) {
                 <View style={styles.trendingBody}>
                   <Pressable
                     onPress={() =>
-                      navigation.navigate('SalonDetails', { salonName: salon.name })
+                      openSalon(salon)
                     }
                     style={{ gap: 2 }}
                   >
@@ -703,7 +702,7 @@ export function HomeScreen({ navigation }: Props) {
                     </Text>
                     <Pressable
                       onPress={() =>
-                        navigation.navigate('SalonDetails', { salonName: salon.name })
+                        openSalon(salon)
                       }
                       style={styles.bookNowSmall}
                     >
@@ -774,7 +773,7 @@ export function HomeScreen({ navigation }: Props) {
                   <View style={styles.popularImgWrap}>
                     <Pressable
                       onPress={() =>
-                        navigation.navigate('SalonDetails', { salonName: salon.name })
+                        openSalon(salon)
                       }
                       style={StyleSheet.absoluteFill}
                     >
@@ -807,7 +806,7 @@ export function HomeScreen({ navigation }: Props) {
                   <View style={styles.popularBody}>
                     <Pressable
                       onPress={() =>
-                        navigation.navigate('SalonDetails', { salonName: salon.name })
+                        openSalon(salon)
                       }
                       style={styles.popularHeaderRow}
                     >
@@ -842,9 +841,7 @@ export function HomeScreen({ navigation }: Props) {
                       </Text>
                       <Pressable
                         onPress={() =>
-                          navigation.navigate('SalonDetails', {
-                            salonName: salon.name,
-                          })
+                          openSalon(salon)
                         }
                         style={styles.bookNowBtn}
                       >
