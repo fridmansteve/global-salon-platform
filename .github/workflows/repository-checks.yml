@@ -1,0 +1,46 @@
+name: Repository checks
+
+on:
+  pull_request:
+  push:
+    branches:
+      - chore/platform-foundation
+
+permissions:
+  contents: read
+
+jobs:
+  workspace-metadata:
+    name: Validate workspace metadata
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.12.1
+      - name: Validate JSON manifests
+        run: |
+          node -e "for (const f of ['package.json','apps/customer/package.json','apps/customer/app.json','apps/customer/tsconfig.json','packages/backend/package.json']) JSON.parse(require('fs').readFileSync(f,'utf8'))"
+      - name: Validate workspace package declarations
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import yaml from 'yaml';
+          const workspace = yaml.parse(fs.readFileSync('pnpm-workspace.yaml','utf8'));
+          if (!workspace.packages?.includes('apps/*') || !workspace.packages?.includes('packages/*')) {
+            throw new Error('Expected apps/* and packages/* workspace globs.');
+          }
+          const app = JSON.parse(fs.readFileSync('apps/customer/package.json','utf8'));
+          const backend = JSON.parse(fs.readFileSync('packages/backend/package.json','utf8'));
+          if (app.dependencies?.['@deaol/backend'] !== 'workspace:*') {
+            throw new Error('Customer app must use the local @deaol/backend workspace package.');
+          }
+          for (const [name, target] of Object.entries(backend.exports ?? {})) {
+            if (!fs.existsSync('packages/backend/' + target.replace(/^\.\//,''))) {
+              throw new Error('Missing backend export target: ' + name + ' -> ' + target);
+            }
+          }
+          NODE
