@@ -15,7 +15,7 @@ import { AppStateProvider } from './src/context/AppStateContext';
 import { AppNavigator } from './src/navigation/AppNavigator';
 import { colors } from './src/theme/tokens';
 
-void SplashScreen.preventAutoHideAsync().catch(() => undefined);
+SplashScreen.preventAutoHideAsync().catch(() => {});
 
 export default function App() {
   const [fontsLoaded] = useFonts({
@@ -28,7 +28,7 @@ export default function App() {
 
   useEffect(() => {
     if (fontsLoaded) {
-      void SplashScreen.hideAsync().catch(() => undefined);
+      SplashScreen.hideAsync().catch(() => {});
     }
   }, [fontsLoaded]);
 
