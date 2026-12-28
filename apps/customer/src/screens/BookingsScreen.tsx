@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
+import QRCode from "react-native-qrcode-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { BottomNavDock, type DockTab } from "../components/BottomNavDock";
@@ -22,7 +23,9 @@ export function BookingsScreen({ navigation }: Props) {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [codes, setCodes] = useState<Record<string, { code: string; expiresAt: string }>>({});
+  const [codes, setCodes] = useState<Record<string, { code: string; qrToken: string; expiresAt: string }>>({});
+  const [clock, setClock] = useState(Date.now());
+  useEffect(() => { const timer = setInterval(() => setClock(Date.now()), 30_000); return () => clearInterval(timer); }, []);
   const [busyId, setBusyId] = useState<string | null>(null);
   const load = useCallback(async (refresh = false) => {
     if (refresh) setRefreshing(true); else setLoading(true);
@@ -47,10 +50,12 @@ export function BookingsScreen({ navigation }: Props) {
     } },
   ]);
   const onShowCode = async (booking: CustomerBookingRecord) => {
+    const current = codes[booking.id];
+    if (current && new Date(current.expiresAt).getTime() > Date.now()) return;
     setBusyId(booking.id);
     try {
       const result = await issueBookingCheckinCode(booking.id);
-      setCodes((prev) => ({ ...prev, [booking.id]: { code: result.checkin_code, expiresAt: result.expires_at } }));
+      setCodes((prev) => ({ ...prev, [booking.id]: { code: result.checkin_code, qrToken: result.checkin_qr_token, expiresAt: result.expires_at } }));
     } catch (e) { Alert.alert("Check-in code unavailable", e instanceof Error ? e.message : "Please try again."); }
     finally { setBusyId(null); }
   };
@@ -66,7 +71,7 @@ export function BookingsScreen({ navigation }: Props) {
       {!loading && !error && filtered.length === 0 ? <View style={s.empty}><MaterialIcons name="event-busy" size={36} color={colors.darkOutline} /><Text style={s.emptyTitle}>No {tab} bookings</Text><Text style={s.muted}>Your appointments will appear here.</Text></View> : null}
       {filtered.map((b) => {
         const timezone = b.branch?.timezone || b.timezone || "Asia/Kolkata";
-        const elapsed = b.service_started_at ? Math.max(0, Math.floor((Date.now() - new Date(b.service_started_at).getTime()) / 60000)) : 0;
+        const elapsed = b.service_started_at ? Math.max(0, Math.floor((clock - new Date(b.service_started_at).getTime()) / 60000)) : 0;
         const code = codes[b.id];
         return <View key={b.id} style={s.card}>
           <View style={s.cardTop}><View style={{ flex: 1 }}><Text style={s.salon}>{b.salon?.display_name || "Salon"}</Text><Text style={s.location}>{[b.branch?.locality, b.branch?.city].filter(Boolean).join(", ")}</Text></View><View style={s.status}><Text style={s.statusText}>{statusLabel(b.status)}</Text></View></View>
@@ -76,8 +81,8 @@ export function BookingsScreen({ navigation }: Props) {
           <View style={s.totalRow}><Text style={s.muted}>Total</Text><Text style={s.total}>{money(b.total_minor, b.currency)}</Text></View>
           {b.stylist ? <Text style={s.muted}>Stylist · {b.stylist.display_name}</Text> : null}
           {b.status === "in_progress" ? <View style={s.timer}><MaterialIcons name="timer" size={18} color={colors.darkTertiary} /><Text style={s.timerText}>Service in progress · {elapsed} min elapsed</Text></View> : null}
-          {code && new Date(code.expiresAt).getTime() > Date.now() ? <View style={s.codeBox}><Text style={s.codeLabel}>YOUR CHECK-IN CODE</Text><Text style={s.code}>{code.code}</Text><Text style={s.muted}>Valid until {localTime(code.expiresAt, timezone)}</Text></View> : null}
-          {b.status === "confirmed" ? <Pressable disabled={busyId === b.id} onPress={() => void onShowCode(b)} style={s.secondaryBtn}>{busyId === b.id ? <ActivityIndicator color={colors.darkOnSurface} /> : <Text style={s.btnText}>Show check-in code</Text>}</Pressable> : null}
+          {code && new Date(code.expiresAt).getTime() > Date.now() ? <View style={s.codeBox}><Text style={s.codeLabel}>SCAN TO CHECK IN</Text><QRCode value={JSON.stringify({ v: 1, booking_id: b.id, token: code.qrToken })} size={176} backgroundColor="#FFFFFF" color="#171412" /><Text style={s.codeLabel}>OR ENTER THIS 4-DIGIT OTP</Text><Text style={s.code}>{code.code}</Text><Text style={s.muted}>QR and OTP expire at {localTime(code.expiresAt, timezone)}</Text></View> : null}
+          {b.status === "confirmed" ? <Pressable disabled={busyId === b.id} onPress={() => void onShowCode(b)} style={s.secondaryBtn}>{busyId === b.id ? <ActivityIndicator color={colors.darkOnSurface} /> : <Text style={s.btnText}>Show OTP & QR code</Text>}</Pressable> : null}
           {b.status === "confirmed" || b.status === "pending_payment" ? <Pressable disabled={busyId === b.id} onPress={() => onCancel(b)} style={s.cancelBtn}><Text style={s.cancelText}>{busyId === b.id ? "Please wait…" : "Cancel booking"}</Text></Pressable> : null}
           {b.payment_status ? <Text style={s.payment}>Payment · {statusLabel(b.payment_status)}</Text> : null}
         </View>;
@@ -97,7 +102,7 @@ const s = StyleSheet.create({
   item: { flexDirection: "row", justifyContent: "space-between", gap: 8 }, itemName: { ...typography.bodySm, color: colors.darkOnSurfaceVariant, flex: 1 }, itemPrice: { ...typography.labelMd, color: colors.darkOnSurface },
   totalRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" }, total: { ...typography.titleMd, color: colors.darkOnSurface }, muted: { ...typography.bodySm, color: colors.darkOnSurfaceVariant },
   timer: { flexDirection: "row", gap: 8, alignItems: "center", padding: 11, borderRadius: radii.md, backgroundColor: "rgba(140,211,204,0.10)" }, timerText: { ...typography.labelMd, color: colors.darkTertiary },
-  codeBox: { alignItems: "center", padding: 14, borderRadius: radii.md, backgroundColor: "rgba(233,198,178,0.10)" }, codeLabel: { ...typography.labelSm, color: colors.darkPrimary, letterSpacing: 1 }, code: { fontSize: 30, letterSpacing: 7, fontWeight: "700", color: colors.darkOnSurface, marginVertical: 4 },
+  codeBox: { alignItems: "center", padding: 14, borderRadius: radii.md, backgroundColor: "rgba(233,198,178,0.10)" }, codeLabel: { ...typography.labelSm, color: colors.darkPrimary, letterSpacing: 1 }, code: { fontSize: 34, letterSpacing: 5, fontWeight: "700", color: colors.darkOnSurface, marginVertical: 4 },
   secondaryBtn: { minHeight: 44, borderRadius: radii.md, alignItems: "center", justifyContent: "center", backgroundColor: colors.darkPrimary, padding: 10 }, btnText: { ...typography.labelLg, color: colors.darkSurfaceContainerLowest },
   cancelBtn: { alignItems: "center", padding: 9 }, cancelText: { ...typography.labelMd, color: colors.darkError }, payment: { ...typography.bodySm, color: colors.darkOnSurfaceVariant },
   empty: { alignItems: "center", gap: 10, paddingVertical: 52 }, emptyTitle: { ...typography.titleMd, color: colors.darkOnSurface }, error: { ...typography.bodyMd, color: colors.darkError, textAlign: "center" }, link: { ...typography.labelMd, color: colors.darkPrimary },
