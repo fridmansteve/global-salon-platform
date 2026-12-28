@@ -8,3 +8,10 @@
 - The existing app archive still has not been fully imported into `apps/customer`; this screen is a staged migration file and is not yet a complete runnable app target. The current repo also has no root workspace manifest or customer app package manifest, so the app import path and build cannot yet be validated.
 - Required before OTP can be used: enable Phone auth in the new Supabase project, configure an SMS provider and OTP template, set appropriate rate limits, and test delivery to an authorized test number. The backend client uses the existing Supabase URL and publishable key environment variables; no Firebase or service-role credentials are used by this screen.
 - No live OTP was sent and no customer login was tested. Firebase remains in the archived source for Firestore data paths and other legacy integrations; this change migrates only the login screen/session path, not the rest of the app.
+
+
+### Customer username persistence (database foundation)
+
+- Added a case-insensitive unique index on `public.profiles.username` (excluding null values) in migration `20261228200000_profiles_case_insensitive_username_uniqueness.sql`; applied successfully to the new `global-salon-platform` Supabase project.
+- Added `packages/backend/src/customer-profile.ts` with `saveCustomerUsername()`. It requires an authenticated Supabase user, validates the username format, upserts only the caller's own profile row, and maps unique conflicts to a user-friendly error. Exported as `@deaol/backend/customer-profile`.
+- Not yet wired into the original UsernameSetup screen. The original screen still uses local state and hard-coded taken-name examples in the source archive. No live account/profile creation test or app build has been run.
