@@ -10,7 +10,7 @@ export type RootStackParamList = {
   Discover: undefined;
   DiscoverMap: undefined;
   SalonDetails: { salonId?: string; salonName?: string } | undefined;
-  SelectServices: undefined;
+  SelectServices: { salonId?: string } | undefined;
   SelectDateTime: undefined;
   ReviewBooking: undefined;
   Payment: undefined;
