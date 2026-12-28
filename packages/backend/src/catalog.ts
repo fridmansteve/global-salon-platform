@@ -398,3 +398,89 @@ export async function setCustomerFavorite(input: {
   });
   if (error) throw new Error(error.message);
 }
+
+
+export type CustomerBookingRecord = {
+  id: string;
+  status: string;
+  starts_at: string;
+  ends_at: string;
+  service_started_at: string | null;
+  timezone: string;
+  currency: string;
+  subtotal_minor: number;
+  discount_minor: number;
+  tax_minor: number;
+  total_minor: number;
+  hold_expires_at: string | null;
+  cancelled_at: string | null;
+  cancellation_reason: string | null;
+  salon: { id: string; display_name: string } | null;
+  branch: { id: string; name: string; locality: string | null; city: string; timezone: string } | null;
+  stylist: { id: string; display_name: string } | null;
+  items: Array<{ id: string; service_name_snapshot: string; duration_minutes: number; unit_price_minor: number; quantity: number; currency: string }>;
+  payment_status: string | null;
+};
+
+/**
+ * Lists the authenticated customer's real bookings. Every query uses the
+ * caller's Supabase session and remains protected by row-level security.
+ * Related data is fetched in bounded batches rather than trusting client state.
+ */
+export async function listCustomerBookings(): Promise<CustomerBookingRecord[]> {
+  const supabase = getMobileSupabase();
+  const { data: bookings, error } = await supabase
+    .from("bookings")
+    .select("id, salon_id, branch_id, staff_id, status, starts_at, ends_at, service_started_at, timezone, currency, subtotal_minor, discount_minor, tax_minor, total_minor, hold_expires_at, cancelled_at, cancellation_reason")
+    .order("starts_at", { ascending: false })
+    .limit(50);
+  if (error) throw new Error(error.message);
+  const rows = bookings ?? [];
+  if (rows.length === 0) return [];
+
+  const salonIds = [...new Set(rows.map((row) => row.salon_id))];
+  const branchIds = [...new Set(rows.map((row) => row.branch_id))];
+  const staffIds = [...new Set(rows.map((row) => row.staff_id).filter((id): id is string => Boolean(id)))];
+  const bookingIds = rows.map((row) => row.id);
+
+  const [salonsResult, branchesResult, staffResult, itemsResult, paymentsResult] = await Promise.all([
+    supabase.from("salons").select("id, display_name").in("id", salonIds),
+    supabase.from("salon_branches").select("id, name, locality, city, timezone").in("id", branchIds),
+    staffIds.length ? supabase.from("salon_staff").select("id, display_name").in("id", staffIds) : Promise.resolve({ data: [], error: null }),
+    supabase.from("booking_items").select("id, booking_id, service_name_snapshot, duration_minutes, unit_price_minor, quantity, currency").in("booking_id", bookingIds),
+    supabase.from("payments").select("booking_id, status, created_at").in("booking_id", bookingIds).order("created_at", { ascending: false }),
+  ]);
+  for (const result of [salonsResult, branchesResult, staffResult, itemsResult, paymentsResult]) {
+    if (result.error) throw new Error(result.error.message);
+  }
+
+  const salons = new Map((salonsResult.data ?? []).map((row) => [row.id, row]));
+  const branches = new Map((branchesResult.data ?? []).map((row) => [row.id, row]));
+  const staff = new Map((staffResult.data ?? []).map((row) => [row.id, row]));
+  const items = new Map<string, NonNullable<typeof itemsResult.data>>();
+  for (const item of itemsResult.data ?? []) {
+    const current = items.get(item.booking_id) ?? [];
+    current.push(item);
+    items.set(item.booking_id, current);
+  }
+  const paymentStatuses = new Map<string, string>();
+  for (const payment of paymentsResult.data ?? []) {
+    if (!paymentStatuses.has(payment.booking_id)) paymentStatuses.set(payment.booking_id, payment.status);
+  }
+
+  return rows.map((row) => ({
+    ...row,
+    subtotal_minor: Number(row.subtotal_minor),
+    discount_minor: Number(row.discount_minor),
+    tax_minor: Number(row.tax_minor),
+    total_minor: Number(row.total_minor),
+    salon: salons.get(row.salon_id) ?? null,
+    branch: branches.get(row.branch_id) ?? null,
+    stylist: row.staff_id ? staff.get(row.staff_id) ?? null : null,
+    items: (items.get(row.id) ?? []).map((item) => ({
+      ...item,
+      unit_price_minor: Number(item.unit_price_minor),
+    })),
+    payment_status: paymentStatuses.get(row.id) ?? null,
+  }));
+}
