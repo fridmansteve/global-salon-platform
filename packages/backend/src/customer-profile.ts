@@ -51,3 +51,38 @@ export async function loadCustomerProfile() {
   if (error) throw new Error(error.message);
   return data;
 }
+
+
+/**
+ * Persists the customer's display name on their own profile row.
+ * Other personal/business fields remain local until their schema and
+ * validation rules are introduced in a separate migration.
+ */
+export async function updateCustomerDisplayName(rawName: string): Promise<string> {
+  const displayName = rawName.trim();
+  if (displayName.length < 2 || displayName.length > 80) {
+    throw new Error("Name must be between 2 and 80 characters.");
+  }
+
+  const supabase = getMobileSupabase();
+  const { data: authData, error: authError } = await supabase.auth.getUser();
+  if (authError || !authData.user) {
+    throw new Error("Your session has expired. Please sign in again.");
+  }
+
+  const { data, error } = await supabase
+    .from("profiles")
+    .upsert(
+      {
+        id: authData.user.id,
+        display_name: displayName,
+        phone_e164: authData.user.phone ?? null,
+      },
+      { onConflict: "id" },
+    )
+    .select("display_name")
+    .single();
+
+  if (error) throw new Error(error.message);
+  return data.display_name ?? displayName;
+}
