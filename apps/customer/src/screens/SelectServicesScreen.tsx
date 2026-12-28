@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -7,6 +7,7 @@ import { GlowBackground } from '../components/GlowBackground';
 import { SheenSweep } from '../components/SheenSweep';
 import { useAppState } from '../context/AppStateContext';
 import { BOOKING_SERVICES, formatINR } from '../data/bookingData';
+import { listActiveServices } from '@deaol/backend/catalog';
 import type { RootStackParamList } from '../navigation/types';
 import { colors, fonts, radii, spacing, typography } from '../theme/tokens';
 
@@ -17,7 +18,7 @@ const GROUPS: Array<'Haircut & Styling' | 'Hair Spa & Skin Care'> = [
   'Hair Spa & Skin Care',
 ];
 
-export function SelectServicesScreen({ navigation }: Props) {
+export function SelectServicesScreen({ navigation, route }: Props) {
   const insets = useSafeAreaInsets();
   const {
     booking,
@@ -26,7 +27,26 @@ export function SelectServicesScreen({ navigation }: Props) {
     bookingMinutes,
   } = useAppState();
 
-  const selectedCount = booking.selectedServiceIds.length;
+  const [liveServices, setLiveServices] = useState<Array<{id:string;name:string;description:string|null;duration_minutes:number;price_minor:number;currency:string;category_id:string|null}>>([]);
+  const [loadingLive, setLoadingLive] = useState(Boolean(route.params?.salonId));
+  const [loadError, setLoadError] = useState<string | null>(null);
+  useEffect(() => {
+    const salonId = route.params?.salonId;
+    if (!salonId) return;
+    let active = true;
+    setLoadingLive(true);
+    listActiveServices(salonId).then((rows) => { if (active) setLiveServices(rows); })
+      .catch((error: unknown) => { if (active) setLoadError(error instanceof Error ? error.message : 'Could not load services.'); })
+      .finally(() => { if (active) setLoadingLive(false); });
+    return () => { active = false; };
+  }, [route.params?.salonId]);
+  const selectedLiveServices = useMemo(() => liveServices.filter((service) => booking.selectedServiceIds.includes(service.id)), [liveServices, booking.selectedServiceIds]);
+  const liveSubtotal = selectedLiveServices.reduce((sum, service) => sum + Number(service.price_minor) / 100, 0);
+  const liveMinutes = selectedLiveServices.reduce((sum, service) => sum + service.duration_minutes, 0);
+  const selectedCount = route.params?.salonId ? selectedLiveServices.length : booking.selectedServiceIds.length;
+  const serviceGroups = route.params?.salonId
+    ? [{ title: 'Available Services', items: liveServices }]
+    : GROUPS.map((group) => ({ title: group, items: BOOKING_SERVICES.filter((service) => service.group === group) }));
   const canContinue = selectedCount > 0;
 
   return (
@@ -92,12 +112,15 @@ export function SelectServicesScreen({ navigation }: Props) {
           </View>
 
           {/* Grouped Service Cards */}
-          {GROUPS.map((group) => {
-            const items = BOOKING_SERVICES.filter((s) => s.group === group);
+          {loadingLive ? <Text style={styles.serviceMeta}>Loading services…</Text> : null}
+          {loadError ? <Text style={styles.serviceMeta}>{loadError}</Text> : null}
+          {!loadingLive && !loadError && route.params?.salonId && liveServices.length === 0 ? <Text style={styles.serviceMeta}>This salon has no services available yet.</Text> : null}
+          {serviceGroups.map((group) => {
+            const items = group.items;
             return (
-              <View key={group} style={styles.groupCard}>
+              <View key={group.title} style={styles.groupCard}>
                 <View style={styles.groupHeader}>
-                  <Text style={styles.groupTitle}>{group}</Text>
+                  <Text style={styles.groupTitle}>{group.title}</Text>
                   <Text style={styles.groupCount}>{items.length} services</Text>
                 </View>
 
@@ -115,8 +138,8 @@ export function SelectServicesScreen({ navigation }: Props) {
                     >
                       <View style={styles.serviceInfo}>
                         <Text style={styles.serviceName}>{svc.name}</Text>
-                        <Text style={styles.serviceMeta}>{svc.meta}</Text>
-                        <Text style={styles.servicePrice}>{formatINR(svc.price)}</Text>
+                        <Text style={styles.serviceMeta}>{'duration_minutes' in svc ? `${svc.duration_minutes} mins${svc.description ? ` · ${svc.description}` : ''}` : svc.meta}</Text>
+                        <Text style={styles.servicePrice}>{'price_minor' in svc ? formatINR(Number(svc.price_minor) / 100) : formatINR(svc.price)}</Text>
                       </View>
 
                       <View style={[styles.toggleBtn, selected && styles.toggleBtnActive]}>
@@ -146,9 +169,9 @@ export function SelectServicesScreen({ navigation }: Props) {
         >
           <View>
             <Text style={styles.footerMeta}>
-              {selectedCount} {selectedCount === 1 ? 'service' : 'services'} · {bookingMinutes} mins
+              {selectedCount} {selectedCount === 1 ? 'service' : 'services'} · {route.params?.salonId ? liveMinutes : bookingMinutes} mins
             </Text>
-            <Text style={styles.footerTotal}>{formatINR(bookingSubtotal)}</Text>
+            <Text style={styles.footerTotal}>{formatINR(route.params?.salonId ? liveSubtotal : bookingSubtotal)}</Text>
           </View>
 
           <Pressable
