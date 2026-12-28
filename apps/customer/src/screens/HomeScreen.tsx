@@ -23,7 +23,6 @@ import {
   CURATED_COLLECTIONS,
   PROMO_BANNERS,
   SERVICE_CATEGORIES,
-  STYLIST_AVATAR_URI,
   USER_AVATAR_URI,
   type SalonTier,
 } from '../data/koraData';
@@ -131,7 +130,6 @@ export function HomeScreen({ navigation }: Props) {
   } = useAppState();
   const [activeTier, setActiveTier] = useState<'all' | SalonTier>('all');
   const [activeBannerIdx, setActiveBannerIdx] = useState(0);
-  const [timelineWidth, setTimelineWidth] = useState(120);
   const [homeSalons, setHomeSalons] = useState<PopularSalon[]>([]);
   const [remoteFavoriteIds, setRemoteFavoriteIds] = useState<string[]>([]);
   const [homeLoading, setHomeLoading] = useState(true);
@@ -242,15 +240,6 @@ export function HomeScreen({ navigation }: Props) {
     if (tab === 'Home') return;
     navigation.navigate(tab);
   };
-
-  const travelingDotX = travelProgress.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0, Math.max(0, timelineWidth - 14)],
-  });
-  const travelingDotOpacity = travelProgress.interpolate({
-    inputRange: [0, 0.5, 1],
-    outputRange: [0.4, 1, 0.4],
-  });
 
   const popularAreaLabel = selectedArea.name.includes('Indiranagar')
     ? 'Indiranagar'
@@ -691,9 +680,7 @@ export function HomeScreen({ navigation }: Props) {
                 key={item.id}
                 onPress={() =>
                   item.target === 'SalonDetails'
-                    ? navigation.navigate('SalonDetails', {
-                        salonName: 'Atelier Hair Studio',
-                      })
+                    ? navigation.navigate('Discover')
                     : navigation.navigate(item.target)
                 }
                 style={styles.curatedCard}
