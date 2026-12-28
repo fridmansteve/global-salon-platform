@@ -210,6 +210,7 @@ export async function cancelBooking(input: {
 export type IssueBookingCheckinCodeResult = {
   booking_id: string;
   checkin_code: string;
+  checkin_qr_token: string;
   expires_at: string;
 };
 
@@ -248,7 +249,7 @@ export async function verifyBookingCheckin(input: {
   code: string;
 }): Promise<VerifyBookingCheckinResult> {
   if (!input.bookingId) throw new Error("A booking ID is required.");
-  if (!/^\d{8}$/.test(input.code)) throw new Error("Enter the eight-digit check-in code.");
+  if (!/^\\d{4}$/.test(input.code)) throw new Error("Enter the four-digit check-in code.");
   const { data, error } = await getMobileSupabase().rpc("verify_booking_checkin", {
     p_booking_id: input.bookingId,
     p_code: input.code,
@@ -257,6 +258,23 @@ export async function verifyBookingCheckin(input: {
   const result = Array.isArray(data) ? data[0] : data;
   if (!result) throw new Error("The check-in verification returned no result.");
   return result as VerifyBookingCheckinResult;
+}
+
+/** Verifies the one-time QR token for an active member of the booking's salon. */
+export async function verifyBookingCheckinQr(input: {
+  bookingId: string;
+  qrToken: string;
+}): Promise<Omit<VerifyBookingCheckinResult, "attempts_remaining">> {
+  if (!input.bookingId) throw new Error("A booking ID is required.");
+  if (!/^[a-f0-9]{64}$/.test(input.qrToken)) throw new Error("Invalid QR check-in credential.");
+  const { data, error } = await getMobileSupabase().rpc("verify_booking_checkin_qr", {
+    p_booking_id: input.bookingId,
+    p_qr_token: input.qrToken,
+  });
+  if (error) throw new Error(error.message);
+  const result = Array.isArray(data) ? data[0] : data;
+  if (!result) throw new Error("The QR check-in verification returned no result.");
+  return result as Omit<VerifyBookingCheckinResult, "attempts_remaining">;
 }
 
 /**
