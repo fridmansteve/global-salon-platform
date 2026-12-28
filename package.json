@@ -5,7 +5,8 @@
   "packageManager": "pnpm@10.12.1",
   "scripts": {
     "typecheck:customer": "pnpm --filter @deaol/customer typecheck",
-    "start:customer": "pnpm --filter @deaol/customer start"
+    "start:customer": "pnpm --filter @deaol/customer start",
+    "typecheck:backend": "pnpm --filter @deaol/backend typecheck"
   },
   "devDependencies": {
     "typescript": "~5.9.2"
