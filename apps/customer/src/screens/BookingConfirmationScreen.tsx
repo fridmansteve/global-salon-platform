@@ -196,141 +196,20 @@ export function BookingConfirmationScreen({ navigation }: Props) {
             </View>
           </View>
 
-          {/* Payment Option Card */}
+          {/* Payment status is shown from the verified checkout result. */}
           <View style={styles.card}>
             <View style={styles.cardHead}>
-              <Text style={styles.cardTitle}>Payment Option</Text>
-              <View style={[styles.badgeTeal, paidOnline && styles.badgeSuccess]}>
-                <Text style={styles.badgeTealText}>
-                  {paidOnline ? 'Paid Online' : '10% Instant Off'}
-                </Text>
+              <Text style={styles.cardTitle}>Payment</Text>
+              <View style={[styles.badgeTeal, styles.badgeSuccess]}>
+                <Text style={styles.badgeTealText}>Verified</Text>
               </View>
             </View>
-
-            <View style={styles.payOptionList}>
-              {/* Pay Now Radio Card */}
-              <Pressable
-                onPress={() => !paidOnline && setPayMode('now')}
-                style={[
-                  styles.payRadioCard,
-                  payMode === 'now' && styles.payRadioCardActive,
-                ]}
-              >
-                <View style={styles.payRadioLeft}>
-                  <View
-                    style={[
-                      styles.radioOuter,
-                      payMode === 'now' && styles.radioOuterActive,
-                    ]}
-                  >
-                    {payMode === 'now' && <View style={styles.radioInner} />}
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <View style={styles.payOptionTitleRow}>
-                      <Text style={styles.payOptionTitle}>Pay Now</Text>
-                      <View style={styles.saveBadge}>
-                        <Text style={styles.saveBadgeText}>Save {formatINR(payNowSave)}</Text>
-                      </View>
-                    </View>
-                    <Text style={styles.payOptionDesc}>
-                      Instant UPI / Card discount + priority chair
-                    </Text>
-                  </View>
-                </View>
-                <View style={styles.payRadioRight}>
-                  <Text style={styles.payPrice}>{formatINR(payNowTotal)}</Text>
-                  <Text style={styles.payStrike}>{formatINR(baseTotal)}</Text>
-                </View>
-              </Pressable>
-
-              {/* Pay at Salon Radio Card */}
-              <Pressable
-                onPress={() => !paidOnline && setPayMode('salon')}
-                style={[
-                  styles.payRadioCard,
-                  payMode === 'salon' && styles.payRadioCardActive,
-                ]}
-              >
-                <View style={styles.payRadioLeft}>
-                  <View
-                    style={[
-                      styles.radioOuter,
-                      payMode === 'salon' && styles.radioOuterActive,
-                    ]}
-                  >
-                    {payMode === 'salon' && <View style={styles.radioInner} />}
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.payOptionTitle}>Pay at Salon</Text>
-                    <Text style={styles.payOptionDesc}>
-                      Pay via UPI, card, or cash after service
-                    </Text>
-                  </View>
-                </View>
-                <View style={styles.payRadioRight}>
-                  <Text style={styles.payPrice}>{formatINR(baseTotal)}</Text>
-                  <Text style={styles.payDueLater}>Due later</Text>
-                </View>
-              </Pressable>
+            <View style={styles.paidConfirmBox}>
+              <MaterialIcons name="check-circle" size={18} color={colors.darkTertiary} />
+              <Text style={styles.paidConfirmText}>
+                Razorpay payment verified{booking.gatewayPaymentId ? ` · ${booking.gatewayPaymentId}` : ''}
+              </Text>
             </View>
-
-            {paidOnline ? (
-              <View style={styles.paidConfirmBox}>
-                <MaterialIcons name="check-circle" size={18} color={colors.darkTertiary} />
-                <Text style={styles.paidConfirmText}>
-                  Paid {formatINR(payNowTotal)}
-                  {booking.gatewayPaymentId ? ` · ${booking.gatewayPaymentId}` : ' via UPI ✓'}
-                </Text>
-              </View>
-            ) : payMode === 'now' ? (
-              <View style={{ gap: 8 }}>
-                <Pressable
-                  disabled={payingNow}
-                  onPress={async () => {
-                    if (payingNow) return;
-                    setPayError(null);
-                    setPayingNow(true);
-                    try {
-                      const res = await completeBookingCheckout('online');
-                      if (res.ok) {
-                        setPaidOnline(true);
-                      } else {
-                        setPayError(res.error || 'Payment failed');
-                      }
-                    } catch (err) {
-                      setPayError(err instanceof Error ? err.message : 'Payment error');
-                    } finally {
-                      setPayingNow(false);
-                    }
-                  }}
-                  style={[styles.payNowCta, payingNow && { opacity: 0.7 }]}
-                >
-                  <MaterialIcons
-                    name={payingNow ? 'sync' : 'bolt'}
-                    size={18}
-                    color={colors.darkSurfaceContainerLowest}
-                  />
-                  <Text style={styles.payNowCtaText}>
-                    {payingNow
-                      ? 'Verifying Payment...'
-                      : `Pay ${formatINR(payNowTotal)} Now & Save ${formatINR(payNowSave)}`}
-                  </Text>
-                </Pressable>
-                {payError ? (
-                  <Text style={{ ...typography.bodySm, color: colors.darkError }}>
-                    {payError}
-                  </Text>
-                ) : null}
-              </View>
-            ) : (
-              <View style={styles.salonNoteBox}>
-                <MaterialIcons name="verified" size={16} color={colors.darkTertiary} />
-                <Text style={styles.salonNote}>
-                  Chair reserved. Pay{' '}
-                  <Text style={styles.salonNoteStrong}>{formatINR(baseTotal)}</Text> at reception after your service.
-                </Text>
-              </View>
-            )}
           </View>
 
           {/* Your Stylist Card */}
@@ -339,28 +218,21 @@ export function BookingConfirmationScreen({ navigation }: Props) {
             <View style={styles.stylistRow}>
               <Image source={ananya.avatarUri} style={styles.stylistAvatar} />
               <View style={{ flex: 1 }}>
-                <Text style={styles.stylistName}>Ananya Sharma</Text>
-                <Text style={styles.stylistMeta}>Senior Stylist · ★ 4.9 (240+)</Text>
+                <Text style={styles.stylistName}>{booking.stylistName || 'Your selected stylist'}</Text>
+                <Text style={styles.stylistMeta}>Selected for your appointment</Text>
               </View>
               <Pressable
                 onPress={() =>
                   navigation.navigate('StylistChat', {
-                    stylistName: 'Ananya Sharma',
+                    stylistName: booking.stylistName || 'Your stylist',
                     salonName: booking.salonName,
-                    bookingId: '849201',
+                    bookingId: booking.bookingId || booking.bookingCode,
                   })
                 }
                 accessibilityLabel="Chat with stylist"
                 style={styles.iconCircle}
               >
                 <MaterialIcons name="chat-bubble-outline" size={18} color={colors.darkOnSurface} />
-              </Pressable>
-              <Pressable
-                onPress={() => Linking.openURL('tel:+919845012345').catch(() => {})}
-                accessibilityLabel="Call stylist"
-                style={styles.iconCircle}
-              >
-                <MaterialIcons name="call" size={18} color={colors.darkTertiary} />
               </Pressable>
             </View>
           </View>
@@ -469,7 +341,7 @@ export function BookingConfirmationScreen({ navigation }: Props) {
               <Text style={styles.quickBtnText}>Directions</Text>
             </Pressable>
             <Pressable
-              onPress={() => navigation.navigate('LiveChatSupport', { bookingId: '849201' })}
+              onPress={() => navigation.navigate('LiveChatSupport', { bookingId: booking.bookingId || booking.bookingCode })}
               style={styles.quickBtn}
             >
               <MaterialIcons name="help-outline" size={18} color={colors.darkPrimary} />
@@ -505,7 +377,7 @@ export function BookingConfirmationScreen({ navigation }: Props) {
             <View style={{ flex: 1 }}>
               <Text style={styles.cashbackTitle}>Earn ₹75 Kora Cashback</Text>
               <Text style={styles.cashbackSub}>
-                Credited after your visit check-out on #KRA-849201
+                Your rewards will appear here when eligible.
               </Text>
             </View>
           </View>
@@ -556,7 +428,7 @@ export function BookingConfirmationScreen({ navigation }: Props) {
 
             <View style={styles.secondaryCtaRow}>
               <Pressable
-                onPress={() => navigation.navigate('Invoice', { bookingId: '849201' })}
+                onPress={() => navigation.navigate('Invoice', { bookingId: booking.bookingId || booking.bookingCode })}
                 style={styles.secondaryBottomBtn}
               >
                 <MaterialIcons name="receipt-long" size={16} color={colors.darkOnSurface} />
