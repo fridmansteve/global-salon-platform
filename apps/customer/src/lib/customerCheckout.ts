@@ -1,3 +1,4 @@
+import * as Crypto from "expo-crypto";
 import * as SecureStore from "expo-secure-store";
 import {
   createBooking,
@@ -42,7 +43,7 @@ export async function startCustomerCheckout(
   const paymentKeyStorage = `deaol_payment_request_key:${booking.booking_id}`;
   let paymentIdempotencyKey = await SecureStore.getItemAsync(paymentKeyStorage);
   if (!paymentIdempotencyKey) {
-    paymentIdempotencyKey = createRandomKey();
+    paymentIdempotencyKey = Crypto.randomUUID();
     await SecureStore.setItemAsync(paymentKeyStorage, paymentIdempotencyKey);
   }
 
@@ -80,11 +81,3 @@ export async function startCustomerCheckout(
   return { booking, verification };
 }
 
-function createRandomKey(): string {
-  // Generate a UUID without introducing another dependency in this adapter.
-  const hex = Array.from({ length: 32 }, () => Math.floor(Math.random() * 16).toString(16));
-  hex[12] = "4";
-  hex[16] = ((parseInt(hex[16], 16) & 3) | 8).toString(16);
-  const value = hex.join("");
-  return `${value.slice(0, 8)}-${value.slice(8, 12)}-${value.slice(12, 16)}-${value.slice(16, 20)}-${value.slice(20)}`;
-}
