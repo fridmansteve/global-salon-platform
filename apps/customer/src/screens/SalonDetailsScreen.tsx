@@ -508,7 +508,7 @@ export function SalonDetailsScreen({ navigation, route }: Props) {
             <Text style={styles.stickyTotal}>{formatINR(bookingSubtotal)}</Text>
           </View>
           <Pressable
-            onPress={() => navigation.navigate('SelectServices')}
+            onPress={() => navigation.navigate('SelectServices', { salonId: salonDetails?.salon.id || route.params?.salonId })}
             style={styles.stickyBtn}
           >
             <Text style={styles.stickyBtnText}>Book Now</Text>
