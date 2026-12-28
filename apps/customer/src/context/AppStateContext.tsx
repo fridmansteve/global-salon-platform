@@ -50,6 +50,8 @@ export interface BookingDraft {
   salonArea: string;
   selectedServiceIds: string[];
   stylistName: string;
+  staffId?: string;
+  startsAt?: string;
   dateLabel: string;
   timeSlot: string;
   couponApplied: boolean;
@@ -81,9 +83,9 @@ interface AppStateContextValue {
   booking: BookingDraft;
   toggleBookingService: (serviceId: string) => void;
   setBookingSalon: (name: string, area?: string, salonId?: string) => void;
-  setBookingStylist: (name: string) => void;
+  setBookingStylist: (name: string, staffId?: string) => void;
   setBookingDate: (label: string) => void;
-  setBookingTime: (slot: string) => void;
+  setBookingTime: (slot: string, startsAt?: string) => void;
   setCouponApplied: (applied: boolean) => void;
   applyCouponCode: (code: string) => void;
   setPaymentOptionId: (id: string) => void;
@@ -447,20 +449,22 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       // Never carry service IDs from a different salon into a new booking.
       selectedServiceIds: prev.salonId === nextSalonId ? prev.selectedServiceIds : [],
       stylistName: '',
+      staffId: undefined,
+      startsAt: undefined,
       timeSlot: '',
     }));
   }, []);
 
-  const setBookingStylist = useCallback((stylistName: string) => {
-    setBooking((prev) => ({ ...prev, stylistName }));
+  const setBookingStylist = useCallback((stylistName: string, staffId?: string) => {
+    setBooking((prev) => ({ ...prev, stylistName, staffId, timeSlot: '', startsAt: undefined }));
   }, []);
 
   const setBookingDate = useCallback((dateLabel: string) => {
     setBooking((prev) => ({ ...prev, dateLabel }));
   }, []);
 
-  const setBookingTime = useCallback((timeSlot: string) => {
-    setBooking((prev) => ({ ...prev, timeSlot }));
+  const setBookingTime = useCallback((timeSlot: string, startsAt?: string) => {
+    setBooking((prev) => ({ ...prev, timeSlot, startsAt }));
   }, []);
 
   const setCouponApplied = useCallback((couponApplied: boolean) => {
