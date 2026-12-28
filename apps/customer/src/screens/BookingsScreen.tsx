@@ -87,7 +87,7 @@ export function BookingsScreen({ navigation }: Props) {
           {b.payment_status ? <Text style={s.payment}>Payment · {statusLabel(b.payment_status)}</Text> : null}
         </View>;
       })}
-    </ScrollView><BottomNavDock activeTab="Bookings" onTabPress={handleTab} />
+    </ScrollView><BottomNavDock activeTab="Bookings" onSelect={handleTab} />
   </View></GlowBackground>;
 }
 const s = StyleSheet.create({
