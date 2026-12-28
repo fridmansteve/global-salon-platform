@@ -4,8 +4,6 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { GlowBackground } from '../components/GlowBackground';
-import { useAppState } from '../context/AppStateContext';
-import { formatINR } from '../data/bookingData';
 import type { RootStackParamList } from '../navigation/types';
 import { colors, fonts, radii, spacing, typography } from '../theme/tokens';
 
@@ -13,8 +11,6 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Payment'>;
 
 export function PaymentScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets();
-  const { bookingTotalPayable } = useAppState();
-
 
   return (
     <GlowBackground variant="home">
@@ -37,7 +33,7 @@ export function PaymentScreen({ navigation }: Props) {
           <View style={styles.headerCenter}>
             <Text style={styles.headerTitle}>Payment</Text>
             <Text style={styles.headerSub}>
-              Step 5 of 5 · Pay {formatINR(bookingTotalPayable)}
+              Step 5 of 5 · Secure payment
             </Text>
           </View>
 
@@ -61,9 +57,6 @@ export function PaymentScreen({ navigation }: Props) {
           </View>
 
 
-          {payError ? (
-            <Text style={{ ...typography.bodySm, color: colors.darkError }}>{payError}</Text>
-          ) : null}
         </ScrollView>
 
         <View style={[styles.footer, { paddingBottom: Math.max(14, insets.bottom + 8) }]}>
