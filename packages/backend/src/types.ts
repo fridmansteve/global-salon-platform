@@ -156,6 +156,7 @@ export type Database = {
           staff_id: string | null
           starts_at: string
           status: Database["public"]["Enums"]["booking_status"]
+          service_started_at: string | null
           subtotal_minor: number
           tax_minor: number
           timezone: string
@@ -177,6 +178,7 @@ export type Database = {
           staff_id?: string | null
           starts_at: string
           status?: Database["public"]["Enums"]["booking_status"]
+          service_started_at?: string | null
           subtotal_minor: number
           tax_minor?: number
           timezone: string
