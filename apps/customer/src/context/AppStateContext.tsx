@@ -15,12 +15,7 @@ import {
 } from '../data/partnerOnboardingData';
 import {
   acquireSlotHoldApi,
-  attachBookingPaymentReceiptDoc,
   confirmFieldVisitCloud,
-  confirmSlotLockApi,
-  createAndVerifyBookingPayment,
-  createBookingDoc,
-  generateBookingQrTokenApi,
   getPartnerApprovalStatus,
   releaseSlotHoldApi,
   submitPartnerOnboardingCloud,
@@ -843,7 +838,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           idempotencyKey,
         });
 
-        const order = await createRazorpayOrder(reservation.booking_id, Crypto.randomUUID());
+        const order = await createRazorpayOrder(reservation.booking_id, `${idempotencyKey}:payment`);
         const payment = await RazorpayCheckout.open({
           description: 'Deaol salon appointment',
           currency: order.currency,
