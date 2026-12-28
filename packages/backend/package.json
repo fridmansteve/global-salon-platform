@@ -11,7 +11,8 @@
     "./catalog": "./src/catalog.ts",
     "./checkout": "./src/checkout.ts",
     "./types": "./src/types.ts",
-    "./customer-profile": "./src/customer-profile.ts"
+    "./customer-profile": "./src/customer-profile.ts",
+    "./partner-checkin": "./src/partner-checkin.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.89.0",
