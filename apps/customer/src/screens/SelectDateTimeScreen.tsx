@@ -17,6 +17,7 @@ export function SelectDateTimeScreen({ navigation }: Props) {
   const {
     booking,
     setBookingStylist,
+    setBookingBranch,
     setBookingDate,
     setBookingTime,
   } = useAppState();
@@ -45,6 +46,8 @@ export function SelectDateTimeScreen({ navigation }: Props) {
       .then((result) => {
         if (!active) return;
         setSalonDetails(result);
+        const selectedBranch = result?.branches[0];
+        if (selectedBranch?.id) setBookingBranch(selectedBranch.id);
         const firstStaff = result?.staff[0];
         setSelectedStaffId(firstStaff?.id);
         if (firstStaff) setBookingStylist(firstStaff.display_name, firstStaff.id);
@@ -52,7 +55,7 @@ export function SelectDateTimeScreen({ navigation }: Props) {
       .catch((error: unknown) => { if (active) setSlotError(error instanceof Error ? error.message : 'Could not load salon.'); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [booking.salonId, setBookingStylist]);
+  }, [booking.salonId, setBookingBranch, setBookingStylist]);
 
   const branch = salonDetails?.branches[0];
   useEffect(() => {
