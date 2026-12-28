@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { GlowBackground } from '../components/GlowBackground';
 import { useAppState } from '../context/AppStateContext';
+import { getSalonDetails } from '@deaol/backend/catalog';
 import {
   ATELIER_GALLERY,
   BOOKING_SERVICES,
@@ -58,10 +59,33 @@ export function SalonDetailsScreen({ navigation, route }: Props) {
   const insets = useSafeAreaInsets();
   const { booking, toggleBookingService, setBookingSalon, bookingSubtotal } = useAppState();
   const [galleryIndex, setGalleryIndex] = useState(0);
+  const [salonDetails, setSalonDetails] = useState<Awaited<ReturnType<typeof getSalonDetails>>>(null);
+  const [detailsLoading, setDetailsLoading] = useState(Boolean(route.params?.salonId));
+  const [detailsError, setDetailsError] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const salonName = route.params?.salonName || booking.salonName || 'Atelier Hair Studio';
+  const salonName = salonDetails?.salon.display_name || route.params?.salonName || booking.salonName || 'Salon';
+
+  useEffect(() => {
+    const salonId = route.params?.salonId;
+    if (!salonId) return;
+    let active = true;
+    setDetailsLoading(true);
+    setDetailsError(null);
+    getSalonDetails(salonId)
+      .then((result) => {
+        if (!active) return;
+        if (!result) setDetailsError('This salon is not currently available.');
+        setSalonDetails(result);
+        if (result) setBookingSalon(result.salon.display_name, result.branches[0]?.locality || result.branches[0]?.city || '');
+      })
+      .catch((error: unknown) => {
+        if (active) setDetailsError(error instanceof Error ? error.message : 'Could not load salon details.');
+      })
+      .finally(() => { if (active) setDetailsLoading(false); });
+    return () => { active = false; };
+  }, [route.params?.salonId, setBookingSalon]);
 
   useEffect(() => {
     return () => {
@@ -86,7 +110,7 @@ export function SalonDetailsScreen({ navigation, route }: Props) {
   };
 
   const selectedCount = booking.selectedServiceIds.length;
-  const popularServices = BOOKING_SERVICES.slice(0, 3);
+  const popularServices = salonDetails?.services.slice(0, 3) ?? (route.params?.salonId ? [] : BOOKING_SERVICES.slice(0, 3));
 
   return (
     <GlowBackground variant="home">
@@ -179,7 +203,7 @@ export function SalonDetailsScreen({ navigation, route }: Props) {
               </LinearGradient>
 
               <Text style={styles.addressText}>
-                742, 100 Feet Road, HAL 2nd Stage, Indiranagar, Bengaluru 560038
+                {salonDetails?.branches[0] ? [salonDetails.branches[0].address_line_1, salonDetails.branches[0].address_line_2, salonDetails.branches[0].locality, salonDetails.branches[0].city, salonDetails.branches[0].postal_code].filter(Boolean).join(', ') : route.params?.salonId ? 'Address details unavailable' : 'Indiranagar, Bengaluru' }
               </Text>
 
               <View style={styles.quickStatStrip}>
@@ -190,12 +214,12 @@ export function SalonDetailsScreen({ navigation, route }: Props) {
                 <View style={styles.statSep} />
                 <View style={styles.quickStatItem}>
                   <MaterialIcons name="groups" size={15} color={colors.darkPrimary} />
-                  <Text style={styles.quickStatText}>6 Stylists</Text>
+                  <Text style={styles.quickStatText}>{salonDetails ? `${salonDetails.staff.length} Stylists` : '— Stylists'}</Text>
                 </View>
                 <View style={styles.statSep} />
                 <View style={styles.quickStatItem}>
                   <MaterialIcons name="spa" size={15} color={colors.darkOnSurfaceVariant} />
-                  <Text style={styles.quickStatText}>12 Services</Text>
+                  <Text style={styles.quickStatText}>{salonDetails ? `${salonDetails.services.length} Services` : '— Services'}</Text>
                 </View>
               </View>
             </View>
@@ -347,6 +371,8 @@ export function SalonDetailsScreen({ navigation, route }: Props) {
               </Pressable>
             </View>
 
+            {detailsLoading ? <Text style={styles.serviceMeta}>Loading live services…</Text> : null}
+            {detailsError ? <Text style={styles.serviceMeta}>{detailsError}</Text> : null}
             {popularServices.map((svc, idx) => {
               const added = booking.selectedServiceIds.includes(svc.id);
               return (
@@ -356,8 +382,8 @@ export function SalonDetailsScreen({ navigation, route }: Props) {
                 >
                   <View style={{ flex: 1, paddingRight: 12 }}>
                     <Text style={styles.serviceName}>{svc.name}</Text>
-                    <Text style={styles.serviceMeta}>{svc.meta}</Text>
-                    <Text style={styles.servicePrice}>{formatINR(svc.price)}</Text>
+                    <Text style={styles.serviceMeta}>{'duration_minutes' in svc ? `${svc.duration_minutes} mins` : svc.meta}</Text>
+                    <Text style={styles.servicePrice}>{'price_minor' in svc ? formatINR(Number(svc.price_minor) / 100) : formatINR(svc.price)}</Text>
                   </View>
                   <Pressable
                     onPress={() => toggleBookingService(svc.id)}
