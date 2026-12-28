@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   customer-typecheck:
@@ -41,44 +41,5 @@ jobs:
       - name: Typecheck customer app
         run: pnpm typecheck:customer
 
-  import-partner-source:
-    name: Import partner app source archive
-    runs-on: ubuntu-latest
-    steps:
-      - name: Check out working branch
-        uses: actions/checkout@v4
-        with:
-          ref: chore/platform-foundation
-          fetch-depth: 1
-      - name: Fetch uploaded archive from main
-        uses: actions/checkout@v4
-        with:
-          ref: main
-          path: source-archive
-          sparse-checkout: |
-            kora-partner-expo (3).zip
-          sparse-checkout-cone-mode: false
-      - name: Inspect and import partner source
-        shell: bash
-        run: |
-          set -euo pipefail
-          archive="source-archive/kora-partner-expo (3).zip"
-          test -s "$archive"
-          mkdir -p /tmp/partner-import
-          unzip -q "$archive" -d /tmp/partner-import
-          source_dir="/tmp/partner-import/kora-partner-expo"
-          test -f "$source_dir/package.json"
-          for pattern in '.env' '.env.*' '*.pem' '*.key' '*.p12' '*.jks' '*service-account*.json'; do
-            if find "$source_dir" -type f -name "$pattern" -print -quit | grep -q .; then
-              echo "Potential secret-bearing file found ($pattern); refusing import."
-              exit 1
-            fi
-          done
-          mkdir -p apps/partner
-          cp -a "$source_dir/." apps/partner/
-          rm -f .github/workflows/import-partner-source.yml
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A apps/partner .github/workflows
-          git commit -m "chore: import salon partner app source archive" || echo "No source changes to import"
-          git push origin HEAD:chore/platform-foundation
+      - name: Typecheck partner app
+        run: pnpm typecheck:partner
