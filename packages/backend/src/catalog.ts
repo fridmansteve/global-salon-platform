@@ -371,3 +371,27 @@ export async function getSalonDetails(slug: string) {
     reviewCount: reviewCountResult.count ?? 0,
   };
 }
+
+
+/** Loads only the signed-in customer's saved salon IDs. */
+export async function listCustomerFavoriteSalonIds(): Promise<string[]> {
+  const { data, error } = await getMobileSupabase()
+    .from("customer_favorites")
+    .select("salon_id")
+    .order("created_at", { ascending: false });
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((row) => row.salon_id);
+}
+
+/** Adds or removes a favorite through the authenticated database command. */
+export async function setCustomerFavorite(input: {
+  salonId: string;
+  isFavorite: boolean;
+}): Promise<void> {
+  if (!input.salonId) throw new Error("A salon is required.");
+  const { error } = await getMobileSupabase().rpc("set_customer_favorite", {
+    p_salon_id: input.salonId,
+    p_is_favorite: input.isFavorite,
+  });
+  if (error) throw new Error(error.message);
+}
