@@ -1,32 +1,14 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { GlowBackground } from '../components/GlowBackground';
-import { SheenSweep } from '../components/SheenSweep';
 import { useAppState } from '../context/AppStateContext';
-import {
-  BOOKING_SERVICES,
-  DATE_OPTIONS,
-  STYLIST_OPTIONS,
-  TIME_SLOT_GROUPS,
-  formatINR,
-} from '../data/bookingData';
-import {
-  makeSlotLockId,
-  subscribeSalonSlotLocks,
-  type SlotLockItem,
-} from '../lib/koraApi';
+import { formatINR } from '../data/bookingData';
+import { getBranchAvailability, getSalonDetails } from '@deaol/backend/catalog';
 import type { RootStackParamList } from '../navigation/types';
 import { colors, fonts, radii, spacing, typography } from '../theme/tokens';
-
-function formatCountdown(totalSec: number): string {
-  const s = Math.max(0, Math.floor(totalSec));
-  const mm = String(Math.floor(s / 60)).padStart(2, '0');
-  const ss = String(s % 60).padStart(2, '0');
-  return `${mm}:${ss}`;
-}
 
 type Props = NativeStackScreenProps<RootStackParamList, 'SelectDateTime'>;
 
@@ -36,16 +18,9 @@ export function SelectDateTimeScreen({ navigation }: Props) {
     booking,
     setBookingStylist,
     setBookingDate,
+    setBookingTime,
     bookingSubtotal,
     bookingDiscount,
-    bookingMinutes,
-    slotHolderId,
-    activeSlotHold,
-    holdSecondsLeft,
-    slotHoldExpiredNotice,
-    clearSlotHoldExpiredNotice,
-    holdBookingSlot,
-    releaseCurrentSlotHold,
   } = useAppState();
 
   const [salonDetails, setSalonDetails] = useState<Awaited<ReturnType<typeof getSalonDetails>>>(null);
@@ -148,11 +123,11 @@ export function SelectDateTimeScreen({ navigation }: Props) {
           <View style={styles.recapCard}>
             <View style={{ flex: 1, paddingRight: 10 }}>
               <Text style={styles.recapTitle}>
-                {selectedServices.map((s) => s.shortName).join(' + ') || 'No services selected'}
+                {selectedServices.map((s) => s.name).join(' + ') || 'No services selected'}
               </Text>
               <Text style={styles.recapMeta}>
                 {selectedServices.length} {selectedServices.length === 1 ? 'service' : 'services'} ·{' '}
-                {bookingMinutes} mins · {formatINR(bookingSubtotal)}
+                {selectedServices.reduce((sum, s) => sum + s.duration_minutes, 0)} mins · {formatINR(selectedServices.reduce((sum, s) => sum + Number(s.price_minor) / 100, 0))}
               </Text>
             </View>
             <Pressable
@@ -241,7 +216,6 @@ export function SelectDateTimeScreen({ navigation }: Props) {
 
           {/* Applied Offer Card */}
           <View style={styles.offerCard}>
-            <SheenSweep width={360} />
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={styles.offerTitle}>
                 {booking.couponApplied
@@ -253,7 +227,7 @@ export function SelectDateTimeScreen({ navigation }: Props) {
               </Text>
             </View>
             <View style={styles.offerPriceCol}>
-              <Text style={styles.offerFinal}>{formatINR(discountedAmount)}</Text>
+              <Text style={styles.offerFinal}>{formatINR(selectedServices.reduce((sum, s) => sum + Number(s.price_minor) / 100, 0))}</Text>
               {booking.couponApplied && (
                 <Text style={styles.offerStrike}>{formatINR(bookingSubtotal)}</Text>
               )}
