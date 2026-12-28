@@ -2,14 +2,12 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   Animated,
   Easing,
-  Image,
   Linking,
   Modal,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
@@ -19,13 +17,6 @@ import { GlowBackground } from '../components/GlowBackground';
 import { RealQrCode } from '../components/RealQrCode';
 import { SheenSweep } from '../components/SheenSweep';
 import { useAppState } from '../context/AppStateContext';
-import {
-  ATELIER_GALLERY,
-  BOOKING_SERVICES,
-  HEAD_MASSAGE_ADDON_URI,
-  STYLIST_OPTIONS,
-  formatINR,
-} from '../data/bookingData';
 import type { RootStackParamList } from '../navigation/types';
 import { colors, fonts, radii, spacing, typography } from '../theme/tokens';
 import { listCustomerBookings, type CustomerBookingRecord } from '@deaol/backend/catalog';
@@ -51,12 +42,9 @@ export function BookingConfirmationScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets();
   const {
     booking,
-    setGuestName,
   } = useAppState();
 
   const [qrModalOpen, setQrModalOpen] = useState(false);
-  const [editingGuest, setEditingGuest] = useState(false);
-  const [guestDraft, setGuestDraft] = useState(booking.guestName);
 
   const [confirmedRecord, setConfirmedRecord] = useState<CustomerBookingRecord | null>(null);
 
@@ -98,12 +86,6 @@ export function BookingConfirmationScreen({ navigation }: Props) {
   const stylistDisplayName = confirmedRecord?.stylist?.display_name || booking.stylistName || 'Your selected stylist';
   const branchDisplay = [confirmedRecord?.branch?.locality, confirmedRecord?.branch?.city].filter(Boolean).join(', ')
     || booking.salonArea;
-
-  const handleSaveGuest = () => {
-    const trimmed = guestDraft.trim();
-    if (trimmed) setGuestName(trimmed);
-    setEditingGuest(false);
-  };
 
   const openDirections = () => {
     const query = encodeURIComponent(`${booking.salonName} ${branchDisplay} Bengaluru`);
@@ -254,38 +236,11 @@ export function BookingConfirmationScreen({ navigation }: Props) {
 
             <View style={styles.divider} />
 
-            {/* Inline Editable Guest Name */}
             <View style={styles.summaryRow}>
               <View style={{ flex: 1 }}>
                 <Text style={styles.fieldLabel}>Guest Name</Text>
-                {editingGuest ? (
-                  <View style={styles.editGuestRow}>
-                    <TextInput
-                      value={guestDraft}
-                      onChangeText={setGuestDraft}
-                      style={styles.guestInput}
-                      autoFocus
-                      returnKeyType="done"
-                      onSubmitEditing={handleSaveGuest}
-                    />
-                    <Pressable onPress={handleSaveGuest} style={styles.saveGuestBtn}>
-                      <Text style={styles.saveGuestText}>Save</Text>
-                    </Pressable>
-                  </View>
-                ) : (
-                  <Text style={styles.fieldValue}>{booking.guestName}</Text>
-                )}
+                <Text style={styles.fieldValue}>{booking.guestName || 'Customer'}</Text>
               </View>
-              {!editingGuest && (
-                <Pressable
-                  onPress={() => {
-                    setGuestDraft(booking.guestName);
-                    setEditingGuest(true);
-                  }}
-                >
-                  <Text style={styles.actionLink}>Modify</Text>
-                </Pressable>
-              )}
             </View>
 
             <View style={styles.summaryDivider} />
