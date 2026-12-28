@@ -10,7 +10,8 @@
     "./customer-auth": "./src/customer-auth.ts",
     "./catalog": "./src/catalog.ts",
     "./checkout": "./src/checkout.ts",
-    "./types": "./src/types.ts"
+    "./types": "./src/types.ts",
+    "./customer-profile": "./src/customer-profile.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.89.0",
