@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState, useCallback, useMemo } from 'react';
+import React, { createContext, useContext, useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Crypto from 'expo-crypto';
 import { BENGALURU_AREAS, POPULAR_SALONS, type BengaluruArea } from '../data/koraData';
@@ -174,6 +174,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const [favoriteIds, setFavoriteIds] = useState<string[]>(defaultFavIds);
   const [remainingSeconds, setRemainingSeconds] = useState(TOTAL_SESSION_SEC - 1);
 
+  const bookingKeyPromiseRef = useRef<Promise<string> | null>(null);
   const [booking, setBooking] = useState<BookingDraft>({
     bookingId: 'bkg_849201',
     bookingCode: 'KRA-849201',
@@ -431,6 +432,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const toggleBookingService = useCallback((serviceId: string) => {
+    bookingKeyPromiseRef.current = null;
     AsyncStorage.removeItem('deaol_booking_request_key').catch(() => {});
     setBooking((prev) => ({
       ...prev,
@@ -471,18 +473,44 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const getBookingIdempotencyKey = useCallback(async (): Promise<string> => {
-    if (booking.bookingRequestKey) return booking.bookingRequestKey;
-    const storageKey = 'deaol_booking_request_key';
-    const persisted = await AsyncStorage.getItem(storageKey);
-    if (persisted) {
-      setBooking((prev) => prev.bookingRequestKey ? prev : ({ ...prev, bookingRequestKey: persisted }));
-      return persisted;
+    if (!booking.branchId || !booking.staffId || !booking.startsAt || booking.selectedServiceIds.length === 0) {
+      throw new Error("Complete your branch, services, stylist and appointment time first.");
     }
-    const key = Crypto.randomUUID();
-    await AsyncStorage.setItem(storageKey, key);
-    setBooking((prev) => prev.bookingRequestKey ? prev : ({ ...prev, bookingRequestKey: key }));
-    return key;
-  }, [booking.bookingRequestKey]);
+    if (booking.bookingRequestKey) return booking.bookingRequestKey;
+    if (bookingKeyPromiseRef.current) return bookingKeyPromiseRef.current;
+
+    const fingerprint = JSON.stringify({
+      branchId: booking.branchId,
+      serviceIds: [...booking.selectedServiceIds].sort(),
+      staffId: booking.staffId,
+      startsAt: booking.startsAt,
+    });
+    const storageKey = 'deaol_booking_request_key';
+    const request = (async () => {
+      const storedRaw = await AsyncStorage.getItem(storageKey);
+      if (storedRaw) {
+        try {
+          const stored = JSON.parse(storedRaw) as { fingerprint?: string; key?: string };
+          if (stored.fingerprint === fingerprint && stored.key) {
+            setBooking((prev) => prev.bookingRequestKey ? prev : ({ ...prev, bookingRequestKey: stored.key }));
+            return stored.key;
+          }
+        } catch {
+          // Replace an invalid or legacy stored value with a fresh request key.
+        }
+      }
+      const key = Crypto.randomUUID();
+      await AsyncStorage.setItem(storageKey, JSON.stringify({ fingerprint, key }));
+      setBooking((prev) => prev.bookingRequestKey ? prev : ({ ...prev, bookingRequestKey: key }));
+      return key;
+    })();
+    bookingKeyPromiseRef.current = request;
+    try {
+      return await request;
+    } finally {
+      bookingKeyPromiseRef.current = null;
+    }
+  }, [booking.branchId, booking.staffId, booking.startsAt, booking.selectedServiceIds, booking.bookingRequestKey]);
 
   const setBookingStylist = useCallback((stylistName: string, staffId?: string) => {
     AsyncStorage.removeItem('deaol_booking_request_key').catch(() => {});
