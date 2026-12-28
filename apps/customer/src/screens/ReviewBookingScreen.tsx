@@ -110,7 +110,7 @@ export function ReviewBookingScreen({ navigation }: Props) {
           <View style={styles.card}>
             <View style={styles.cardHead}>
               <Text style={styles.cardTitle}>Services ({selectedServices.length})</Text>
-              <Pressable onPress={() => navigation.navigate('SelectServices')}>
+              <Pressable onPress={() => navigation.navigate('SelectServices', { salonId: booking.salonId })}>
                 <Text style={styles.changeLink}>Edit</Text>
               </Pressable>
             </View>
