@@ -366,7 +366,7 @@ export function SalonDetailsScreen({ navigation, route }: Props) {
           <View style={styles.card}>
             <View style={styles.sectionHeadCompact}>
               <Text style={styles.sectionTitle}>Popular Services</Text>
-              <Pressable onPress={() => navigation.navigate('SelectServices')}>
+              <Pressable onPress={() => navigation.navigate('SelectServices', { salonId: salonDetails?.salon.id || route.params?.salonId })}>
                 <Text style={styles.sectionLink}>Full Menu</Text>
               </Pressable>
             </View>
