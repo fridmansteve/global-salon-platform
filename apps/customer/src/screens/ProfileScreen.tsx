@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Alert } from 'react-native';
 import {
   Image,
   Modal,
@@ -15,6 +16,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { BottomNavDock, type DockTab } from '../components/BottomNavDock';
 import { GlowBackground } from '../components/GlowBackground';
 import { useAppState } from '../context/AppStateContext';
+import { signOutCustomer } from '@deaol/backend/customer-auth';
 import { PROFILE_AVATAR_URI, REFERRAL_GIFT_URI } from '../data/accountData';
 import type { RootStackParamList } from '../navigation/types';
 import { colors, fonts, radii, spacing, typography } from '../theme/tokens';
@@ -33,6 +35,7 @@ export function ProfileScreen({ navigation }: Props) {
     partnerOnboarding,
   } = useAppState();
   const [editModalOpen, setEditModalOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
   const [nameDraft, setNameDraft] = useState(profile.name);
 
   const walletTotal = walletAdded + walletBonus;
@@ -41,6 +44,19 @@ export function ProfileScreen({ navigation }: Props) {
   const handleTab = (tab: DockTab) => {
     if (tab === 'Profile') return;
     navigation.navigate(tab);
+  };
+
+  const handleLogout = async () => {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    try {
+      await signOutCustomer();
+      navigation.replace('LoginOtp');
+    } catch (error) {
+      Alert.alert('Could not log out', error instanceof Error ? error.message : 'Please try again.');
+    } finally {
+      setLoggingOut(false);
+    }
   };
 
   const handleSaveName = () => {
@@ -332,10 +348,11 @@ export function ProfileScreen({ navigation }: Props) {
 
           {/* Log Out */}
           <Pressable
-            onPress={() => navigation.navigate('LoginOtp')}
-            style={styles.logoutBtn}
+            onPress={() => { void handleLogout(); }}
+            disabled={loggingOut}
+            style={[styles.logoutBtn, loggingOut && { opacity: 0.6 }]}
           >
-            <Text style={styles.logoutText}>Log Out</Text>
+            <Text style={styles.logoutText}>{loggingOut ? 'Logging out…' : 'Log Out'}</Text>
           </Pressable>
 
           <Text style={styles.versionText}>Kora Salon · v2.4.0</Text>
