@@ -6,7 +6,9 @@
   "scripts": {
     "typecheck:customer": "pnpm --filter @deaol/customer typecheck",
     "start:customer": "pnpm --filter @deaol/customer start",
-    "typecheck:backend": "pnpm --filter @deaol/backend typecheck"
+    "typecheck:backend": "pnpm --filter @deaol/backend typecheck",
+    "typecheck:partner": "pnpm --filter @deaol/partner typecheck",
+    "start:partner": "pnpm --filter @deaol/partner start"
   },
   "devDependencies": {
     "typescript": "~5.9.2"
