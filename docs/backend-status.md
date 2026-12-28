@@ -23,3 +23,10 @@
 - The screen validates the username format locally, then persists through `saveCustomerUsername()` before continuing. Duplicate-name conflicts are returned from the database and displayed in the existing status area; the UI no longer falsely claims that a username is globally available before the server accepts it.
 - Added `expo-secure-store` to the customer workspace dependencies because the shared mobile Supabase client persists sessions with SecureStore.
 - This is a staged file only: the remaining original customer source/assets have not been imported, and the full app has not been installed, typechecked, or run. No live account test has been performed.
+
+
+### Customer profile read path and check-in input validation
+
+- Added `loadCustomerProfile()` to the shared customer-profile adapter. It requires a valid Supabase Auth user, reads only that user's profile row through the authenticated client, and returns `null` when profile setup has not yet created a row.
+- Corrected the booking check-in adapter's eight-digit code regex so it validates eight numeric digits rather than a literal backslash/d sequence.
+- These changes are committed to the staging branch. They have not been typechecked or exercised against a signed-in test account; the complete customer app source is still not present in the repository.
