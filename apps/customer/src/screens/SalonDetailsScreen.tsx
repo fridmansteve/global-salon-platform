@@ -78,7 +78,7 @@ export function SalonDetailsScreen({ navigation, route }: Props) {
         if (!active) return;
         if (!result) setDetailsError('This salon is not currently available.');
         setSalonDetails(result);
-        if (result) setBookingSalon(result.salon.display_name, result.branches[0]?.locality || result.branches[0]?.city || '');
+        if (result) setBookingSalon(result.salon.display_name, result.branches[0]?.locality || result.branches[0]?.city || '', result.salon.id);
       })
       .catch((error: unknown) => {
         if (active) setDetailsError(error instanceof Error ? error.message : 'Could not load salon details.');
