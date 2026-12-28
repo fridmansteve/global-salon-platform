@@ -248,7 +248,7 @@ export async function verifyBookingCheckin(input: {
   code: string;
 }): Promise<VerifyBookingCheckinResult> {
   if (!input.bookingId) throw new Error("A booking ID is required.");
-  if (!/^\\d{8}$/.test(input.code)) throw new Error("Enter the eight-digit check-in code.");
+  if (!/^\d{8}$/.test(input.code)) throw new Error("Enter the eight-digit check-in code.");
   const { data, error } = await getMobileSupabase().rpc("verify_booking_checkin", {
     p_booking_id: input.bookingId,
     p_code: input.code,
