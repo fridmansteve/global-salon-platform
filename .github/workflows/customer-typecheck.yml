@@ -68,10 +68,12 @@ jobs:
           unzip -q "$archive" -d /tmp/partner-import
           source_dir="/tmp/partner-import/kora-partner-expo"
           test -f "$source_dir/package.json"
-          if find "$source_dir" -type f \\( -name '.env' -o -name '.env.*' -o -name '*.pem' -o -name '*.key' -o -name '*.p12' -o -name '*.jks' -o -name '*service-account*.json' \\) | grep -q .; then
-            echo "Potential secret-bearing file found; refusing import."
-            exit 1
-          fi
+          for pattern in '.env' '.env.*' '*.pem' '*.key' '*.p12' '*.jks' '*service-account*.json'; do
+            if find "$source_dir" -type f -name "$pattern" -print -quit | grep -q .; then
+              echo "Potential secret-bearing file found ($pattern); refusing import."
+              exit 1
+            fi
+          done
           mkdir -p apps/partner
           cp -a "$source_dir/." apps/partner/
           rm -f .github/workflows/import-partner-source.yml
