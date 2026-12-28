@@ -44,7 +44,7 @@ export function SelectDateTimeScreen({ navigation }: Props) {
         setSalonDetails(result);
         const firstStaff = result?.staff[0];
         setSelectedStaffId(firstStaff?.id);
-        if (firstStaff) setBookingStylist(firstStaff.display_name);
+        if (firstStaff) setBookingStylist(firstStaff.display_name, firstStaff.id);
       })
       .catch((error: unknown) => { if (active) setSlotError(error instanceof Error ? error.message : 'Could not load salon.'); })
       .finally(() => { if (active) setLoading(false); });
@@ -150,7 +150,7 @@ export function SelectDateTimeScreen({ navigation }: Props) {
                 return (
                   <Pressable key={stylist.id} onPress={() => {
                     setSelectedStaffId(stylist.id);
-                    setBookingStylist(stylist.display_name);
+                    setBookingStylist(stylist.display_name, stylist.id);
                     setBookingTime('');
                     setSlotError(null);
                   }} style={[styles.stylistCard, active && styles.stylistCardActive]}>
@@ -204,7 +204,7 @@ export function SelectDateTimeScreen({ navigation }: Props) {
                 const active = booking.timeSlot === time;
                 return (
                   <Pressable key={slot.staff_id + slot.starts_at} disabled={loading} onPress={() => {
-                    setBookingTime(time);
+                    setBookingTime(time, slot.starts_at);
                     setSlotError(null);
                   }} style={[styles.slotBtn, active && styles.slotBtnActive]}>
                     <Text style={[styles.slotText, active && styles.slotTextActive]}>{time}</Text>
