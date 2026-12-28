@@ -1,0 +1,13 @@
+{
+  "name": "deaol-platform",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@10.12.1",
+  "scripts": {
+    "typecheck:customer": "pnpm --filter @deaol/customer typecheck",
+    "start:customer": "pnpm --filter @deaol/customer start"
+  },
+  "devDependencies": {
+    "typescript": "~5.9.2"
+  }
+}
