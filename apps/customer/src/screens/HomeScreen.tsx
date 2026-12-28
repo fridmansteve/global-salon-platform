@@ -21,16 +21,22 @@ import { GlowBackground } from '../components/GlowBackground';
 import { useAppState } from '../context/AppStateContext';
 import {
   CURATED_COLLECTIONS,
-  POPULAR_SALONS,
   PROMO_BANNERS,
   SALON_TIERS,
   SERVICE_CATEGORIES,
   STYLIST_AVATAR_URI,
-  TRENDING_SALONS,
   USER_AVATAR_URI,
   type SalonTier,
 } from '../data/koraData';
 import type { RootStackParamList } from '../navigation/types';
+import { listSalonDiscovery, listActiveBranches, listActiveServices, listCustomerFavoriteSalonIds, setCustomerFavorite } from '@deaol/backend/catalog';
+import type { PopularSalon } from '../data/koraData';
+import {
+  IMG_SALON_INDIRANAGAR,
+  IMG_SALON_KORAMANGALA,
+  IMG_SALON_JAYANAGAR,
+  IMG_SALON_MG_ROAD,
+} from '../data/localImages';
 import { colors, fonts, radii, spacing, typography } from '../theme/tokens';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Home'>;
@@ -122,14 +128,93 @@ export function HomeScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets();
   const {
     selectedArea,
-    favoriteIds,
-    toggleFavorite,
     remainingSeconds,
     totalSessionSeconds,
+    setBookingSalon,
   } = useAppState();
   const [activeTier, setActiveTier] = useState<'all' | SalonTier>('all');
   const [activeBannerIdx, setActiveBannerIdx] = useState(0);
   const [timelineWidth, setTimelineWidth] = useState(120);
+  const [homeSalons, setHomeSalons] = useState<PopularSalon[]>([]);
+  const [remoteFavoriteIds, setRemoteFavoriteIds] = useState<string[]>([]);
+  const [homeLoading, setHomeLoading] = useState(true);
+  const [homeError, setHomeError] = useState<string | null>(null);
+  const homeSalonImages = [
+    IMG_SALON_INDIRANAGAR,
+    IMG_SALON_KORAMANGALA,
+    IMG_SALON_JAYANAGAR,
+    IMG_SALON_MG_ROAD,
+  ];
+  const homeSalonFilters: Array<'all' | SalonTier> = ['all'];
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      setHomeLoading(true);
+      setHomeError(null);
+      try {
+        const result = await listSalonDiscovery({ city: 'Bengaluru', page: 1, pageSize: 50 });
+        const ids = result.items.map((item: any) => item.id);
+        const [branches, favorites] = await Promise.all([
+          listActiveBranches(ids, 'Bengaluru'),
+          listCustomerFavoriteSalonIds().catch(() => [] as string[]),
+        ]);
+        const services = await Promise.all(ids.map((id: string) => listActiveServices(id)));
+        const mapped = result.items.map((salon: any, index: number) => {
+          const branch = branches.find((item: any) => item.salon_id === salon.id);
+          const salonServices = services[index] ?? [];
+          const priceMinor = salonServices.length
+            ? Math.min(...salonServices.map((item: any) => Number(item.price_minor)))
+            : null;
+          const area = [branch?.locality, branch?.city].filter(Boolean).join(', ') || 'Bengaluru';
+          return {
+            id: salon.id,
+            name: salon.display_name,
+            tier: 'Essential' as const,
+            offerBadge: '',
+            address: area,
+            distance: '',
+            rating: 'New',
+            priceFrom: priceMinor == null
+              ? 'Price on request'
+              : `₹${Math.round(priceMinor / 100).toLocaleString('en-IN')}`,
+            specialty: salonServices.slice(0, 2).map((item: any) => item.name).join(' · ') || 'Salon services',
+            imageUri: homeSalonImages[index % homeSalonImages.length],
+          } satisfies PopularSalon;
+        });
+        if (active) {
+          setHomeSalons(mapped);
+          setRemoteFavoriteIds(favorites);
+        }
+      } catch (error) {
+        if (active) setHomeError(error instanceof Error ? error.message : 'Could not load salons.');
+      } finally {
+        if (active) setHomeLoading(false);
+      }
+    })();
+    return () => { active = false; };
+  }, [selectedArea.id]);
+
+  const openSalon = (salon: Pick<PopularSalon, 'id' | 'name' | 'address'>) => {
+    const area = salon.address.split(',')[0]?.trim() || 'Bengaluru';
+    setBookingSalon(salon.name, area, salon.id);
+    navigation.navigate('SalonDetails', { salonId: salon.id, salonName: salon.name });
+  };
+
+  const handleToggleFavorite = async (salonId: string) => {
+    const isFavorite = remoteFavoriteIds.includes(salonId);
+    setRemoteFavoriteIds((previous) => isFavorite
+      ? previous.filter((id) => id !== salonId)
+      : [...previous, salonId]);
+    try {
+      await setCustomerFavorite({ salonId, isFavorite: !isFavorite });
+    } catch (error) {
+      setRemoteFavoriteIds((previous) => isFavorite
+        ? [...previous, salonId]
+        : previous.filter((id) => id !== salonId));
+      setHomeError(error instanceof Error ? error.message : 'Could not update your saved salons.');
+    }
+  };
 
   // Live pulse dot animation
   const pulseOpacity = useRef(new Animated.Value(1)).current;
@@ -189,9 +274,9 @@ export function HomeScreen({ navigation }: Props) {
   }, [pulseOpacity, pulseScale, travelProgress]);
 
   const filteredSalons = useMemo(() => {
-    if (activeTier === 'all') return POPULAR_SALONS;
-    return POPULAR_SALONS.filter((s) => s.tier === activeTier);
-  }, [activeTier]);
+    if (activeTier === 'all') return homeSalons;
+    return homeSalons.filter((salon) => salon.tier === activeTier);
+  }, [activeTier, homeSalons]);
 
   const formattedTimer = useMemo(() => {
     const mins = Math.floor(remainingSeconds / 60);
@@ -579,11 +664,11 @@ export function HomeScreen({ navigation }: Props) {
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.trendingTrack}
           >
-            {TRENDING_SALONS.map((salon) => (
+            {homeSalons.slice(0, 2).map((salon) => (
               <View key={salon.id} style={styles.trendingCard}>
                 <Pressable
                   onPress={() =>
-                    navigation.navigate('SalonDetails', { salonName: salon.name })
+                    openSalon(salon)
                   }
                   style={styles.trendingImgWrap}
                 >
@@ -609,7 +694,7 @@ export function HomeScreen({ navigation }: Props) {
                       </View>
                     </View>
                     <Text style={styles.trendingMeta} numberOfLines={1}>
-                      {salon.tier} · {salon.location}
+                      On Deaol · {salon.address}
                     </Text>
                   </Pressable>
                   <View style={styles.trendingFooter}>
@@ -640,13 +725,21 @@ export function HomeScreen({ navigation }: Props) {
             </Pressable>
           </View>
 
+          {homeLoading ? (
+            <Text style={[styles.trendingMeta, { paddingHorizontal: spacing.gutterMd }]}>Loading salons…</Text>
+          ) : homeError ? (
+            <Text style={[styles.trendingMeta, { paddingHorizontal: spacing.gutterMd }]}>{homeError}</Text>
+          ) : homeSalons.length === 0 ? (
+            <Text style={[styles.trendingMeta, { paddingHorizontal: spacing.gutterMd }]}>No active salons in Bengaluru yet.</Text>
+          ) : null}
+
           {/* Tier Filter Pills */}
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.tierTrack}
           >
-            {SALON_TIERS.map((tier) => {
+            {homeSalonFilters.map((tier) => {
               const isSelected = activeTier === tier;
               const label = tier === 'all' ? 'All' : tier;
               return (
@@ -675,7 +768,7 @@ export function HomeScreen({ navigation }: Props) {
 
           <View style={[styles.sectionPadded, { gap: spacing.gutterMd }]}>
             {filteredSalons.map((salon) => {
-              const isFav = favoriteIds.includes(salon.id);
+              const isFav = remoteFavoriteIds.includes(salon.id);
               return (
                 <View key={salon.id} style={styles.popularCard}>
                   <View style={styles.popularImgWrap}>
@@ -692,12 +785,14 @@ export function HomeScreen({ navigation }: Props) {
                       />
                     </Pressable>
 
-                    <View style={styles.offerBadge}>
-                      <Text style={styles.offerBadgeText}>{salon.offerBadge}</Text>
-                    </View>
+                    {salon.offerBadge ? (
+                      <View style={styles.offerBadge}>
+                        <Text style={styles.offerBadgeText}>{salon.offerBadge}</Text>
+                      </View>
+                    ) : null}
 
                     <Pressable
-                      onPress={() => toggleFavorite(salon.id)}
+                      onPress={() => { void handleToggleFavorite(salon.id); }}
                       accessibilityLabel={`Save ${salon.name}`}
                       style={styles.favBtn}
                     >
@@ -722,11 +817,11 @@ export function HomeScreen({ navigation }: Props) {
                             {salon.name}
                           </Text>
                           <View style={styles.tierBadge}>
-                            <Text style={styles.tierBadgeText}>{salon.tier}</Text>
+                            <Text style={styles.tierBadgeText}>On Deaol</Text>
                           </View>
                         </View>
                         <Text style={styles.popularMeta} numberOfLines={1}>
-                          {salon.address} · {salon.distance}
+                          {salon.address}
                         </Text>
                       </View>
 
