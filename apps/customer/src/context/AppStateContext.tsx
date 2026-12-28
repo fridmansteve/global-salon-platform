@@ -431,6 +431,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const toggleBookingService = useCallback((serviceId: string) => {
+    AsyncStorage.removeItem('deaol_booking_request_key').catch(() => {});
     setBooking((prev) => ({
       ...prev,
       selectedServiceIds: prev.selectedServiceIds.includes(serviceId)
@@ -447,6 +448,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       .replace(/^_|_$/g, '')
       .slice(0, 48);
     const nextSalonId = stableSalonId || slug || 'atelier_hair_studio';
+    AsyncStorage.removeItem('deaol_booking_request_key').catch(() => {});
     setBooking((prev) => ({
       ...prev,
       salonId: nextSalonId,
@@ -464,6 +466,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const setBookingBranch = useCallback((branchId: string) => {
+    AsyncStorage.removeItem('deaol_booking_request_key').catch(() => {});
     setBooking((prev) => prev.branchId === branchId ? prev : ({ ...prev, branchId, bookingRequestKey: undefined }));
   }, []);
 
@@ -482,14 +485,17 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   }, [booking.bookingRequestKey]);
 
   const setBookingStylist = useCallback((stylistName: string, staffId?: string) => {
+    AsyncStorage.removeItem('deaol_booking_request_key').catch(() => {});
     setBooking((prev) => ({ ...prev, stylistName, staffId, timeSlot: '', startsAt: undefined, bookingRequestKey: undefined }));
   }, []);
 
   const setBookingDate = useCallback((dateLabel: string) => {
+    AsyncStorage.removeItem('deaol_booking_request_key').catch(() => {});
     setBooking((prev) => ({ ...prev, dateLabel, bookingRequestKey: undefined }));
   }, []);
 
   const setBookingTime = useCallback((timeSlot: string, startsAt?: string) => {
+    AsyncStorage.removeItem('deaol_booking_request_key').catch(() => {});
     setBooking((prev) => ({ ...prev, timeSlot, startsAt, bookingRequestKey: undefined }));
   }, []);
 
