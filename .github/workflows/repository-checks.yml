@@ -28,9 +28,8 @@ jobs:
         run: |
           node --input-type=module <<'NODE'
           import fs from 'node:fs';
-          import yaml from 'yaml';
-          const workspace = yaml.parse(fs.readFileSync('pnpm-workspace.yaml','utf8'));
-          if (!workspace.packages?.includes('apps/*') || !workspace.packages?.includes('packages/*')) {
+          const workspace = fs.readFileSync('pnpm-workspace.yaml','utf8');
+          if (!workspace.includes('apps/*') || !workspace.includes('packages/*')) {
             throw new Error('Expected apps/* and packages/* workspace globs.');
           }
           const app = JSON.parse(fs.readFileSync('apps/customer/package.json','utf8'));
