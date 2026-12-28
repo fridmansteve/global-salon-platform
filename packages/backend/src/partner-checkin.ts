@@ -96,6 +96,37 @@ export async function listPartnerCheckinBookings(salonId: string): Promise<Partn
   }));
 }
 
+/** Loads the authoritative booking state after check-in; service_started_at is the timer source. */
+export async function getPartnerCheckinBooking(bookingId: string): Promise<PartnerCheckinBooking | null> {
+  if (!bookingId) throw new Error("A booking ID is required.");
+  const memberships = await listPartnerSalonMemberships();
+  if (!memberships.length) throw new Error("An active salon partner membership is required.");
+
+  const { data, error } = await getMobileSupabase()
+    .from("bookings")
+    .select("id,salon_id,branch_id,staff_id,status,starts_at,ends_at,service_started_at")
+    .eq("id", bookingId)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) return null;
+
+  if (!memberships.some((membership) => membership.salon_id === data.salon_id)) {
+    throw new Error("This booking does not belong to one of your salons.");
+  }
+  if (data.status !== "confirmed" && data.status !== "in_progress") return null;
+
+  return {
+    id: data.id,
+    salon_id: data.salon_id,
+    branch_id: data.branch_id,
+    staff_id: data.staff_id,
+    status: data.status,
+    starts_at: data.starts_at,
+    ends_at: data.ends_at,
+    service_started_at: data.service_started_at,
+  };
+}
+
 /** Verifies a four-digit customer OTP; the database enforces salon membership. */
 export async function verifyPartnerCheckinOtp(input: { bookingId: string; code: string }): Promise<VerifyBookingCheckinResult> {
   return verifyBookingCheckin(input);
