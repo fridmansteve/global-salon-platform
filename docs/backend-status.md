@@ -58,3 +58,14 @@
 - Verified function privileges: anon cannot execute either function; authenticated can. Security advisor continues to report only the existing leaked-password-protection warning.
 - The legacy Favorites UI and AppState still use mock salon IDs/local state, so they are deliberately not wired to these UUID-based database methods yet. First migrate salon discovery/details to real Supabase salon and branch IDs, then connect favorite buttons without mixing mock IDs with production identifiers.
 - No authenticated favorite mutation was exercised with a test user; this is database and adapter foundation only.
+
+
+### Customer salon discovery — first Supabase UI slice
+
+- Connected `DiscoverScreen` to `listSalonDiscovery`, `listActiveBranches`, and `listActiveServices` from the shared backend package.
+- The screen now renders active Bengaluru salon records returned by the new Supabase project rather than the hard-coded `DISCOVER_SALONS` list. Service starting prices are derived from the lowest active service price in minor units; if no service price is available, the UI says "Price on request".
+- Connected discovery favorite toggles to `listCustomerFavoriteSalonIds` and `setCustomerFavorite`. Optimistic UI is rolled back if the server command fails.
+- Preserved the existing discovery card layout and local image assets as temporary visual fallbacks. Ratings, travel ETAs, offer badges, and distance ranking are not fabricated; production discovery data does not yet include these fields.
+- Added loading and error states. Current Supabase project contains one active salon, one active branch, two active services and one bookable staff record. This is seed data, not a populated marketplace.
+- Salon details, service selection and booking still use legacy/mock screen state and are not yet connected. The next slice must connect the details screen to the selected salon UUID and its real branch/services/staff before enabling booking.
+- No Android build or TypeScript validation has been run in this environment. Runtime behavior and authenticated favorite mutations remain unverified.
