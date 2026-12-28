@@ -1,6 +1,16 @@
 name: Build customer Android APK
 
 on:
+  push:
+    branches:
+      - chore/platform-foundation
+    paths:
+      - "apps/customer/**"
+      - "packages/backend/**"
+      - "pnpm-workspace.yaml"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/build-customer-apk.yml"
   workflow_dispatch:
 
 permissions:
@@ -38,7 +48,7 @@ jobs:
             exit 1
           fi
           if [ -z "$EAS_PROJECT_ID" ]; then
-            echo "::error::Create/link the Deaol customer project in Expo, then add its project ID as the repository Actions variable EAS_PROJECT_ID."
+            echo "::error::Create the Deaol customer project in Expo, then add its project ID as the repository Actions variable EAS_PROJECT_ID."
             exit 1
           fi
 
