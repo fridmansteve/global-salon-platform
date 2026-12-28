@@ -1,8 +1,8 @@
 import React, { createContext, useContext, useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Crypto from 'expo-crypto';
-import { BENGALURU_AREAS, POPULAR_SALONS, type BengaluruArea } from '../data/koraData';
-import { BOOKING_SERVICES, DATE_OPTIONS, STYLIST_OPTIONS } from '../data/bookingData';
+import { BENGALURU_AREAS, type BengaluruArea } from '../data/koraData';
+import { BOOKING_SERVICES } from '../data/bookingData';
 import {
   INITIAL_SUPPORT_TICKETS,
   INITIAL_WALLET_TX,
@@ -30,6 +30,9 @@ import {
   type RemotePartnerApprovalState,
 } from '../lib/koraApi';
 import { auth } from '../lib/firebase';
+import { loadCustomerAuthSession } from '@deaol/backend/customer-auth';
+import { loadCustomerProfile } from '@deaol/backend/customer-profile';
+import { getMobileSupabase } from '@deaol/backend/mobile';
 
 export interface UserProfileDraft {
   name: string;
@@ -163,54 +166,51 @@ const STORAGE_KEYS = {
   slotHolderId: 'kora_slot_holder_id',
 };
 
-const defaultFavIds = POPULAR_SALONS.filter((s) => s.initialFavorite).map((s) => s.id);
-const defaultServiceIds = BOOKING_SERVICES.filter((s) => s.defaultSelected).map((s) => s.id);
-
 const AppStateContext = createContext<AppStateContextValue | null>(null);
 
 export function AppStateProvider({ children }: { children: React.ReactNode }) {
-  const [phone, setPhone] = useState('9845012345');
-  const [username, setUsernameState] = useState('steve_frid');
+  const [phone, setPhone] = useState('');
+  const [username, setUsernameState] = useState('');
   const [selectedArea, setSelectedAreaState] = useState<BengaluruArea>(BENGALURU_AREAS[0]);
-  const [favoriteIds, setFavoriteIds] = useState<string[]>(defaultFavIds);
+  const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
   const [remainingSeconds, setRemainingSeconds] = useState(TOTAL_SESSION_SEC - 1);
 
   const bookingKeyPromiseRef = useRef<Promise<string> | null>(null);
   const [booking, setBooking] = useState<BookingDraft>({
-    bookingId: 'bkg_849201',
-    bookingCode: 'KRA-849201',
-    checkInOtp: '4829',
-    qrToken: 'KORA:CHK:v1:KRA-849201:4829:atelier_hair_studio:preview',
-    salonId: 'atelier_hair_studio',
-    salonName: 'Atelier Hair Studio',
-    salonArea: 'Indiranagar',
-    selectedServiceIds: defaultServiceIds,
-    stylistName: STYLIST_OPTIONS[0].fullName,
-    dateLabel: DATE_OPTIONS[0].label,
-    timeSlot: '04:30 PM',
-    couponApplied: true,
-    couponCode: 'GLOW20',
-    paymentOptionId: 'gpay',
+    bookingId: '',
+    bookingCode: '',
+    checkInOtp: '',
+    qrToken: '',
+    salonId: '',
+    salonName: '',
+    salonArea: '',
+    selectedServiceIds: [],
+    stylistName: '',
+    dateLabel: '',
+    timeSlot: '',
+    couponApplied: false,
+    couponCode: '',
+    paymentOptionId: '',
     addonAdded: false,
-    guestName: 'Steve',
+    guestName: '',
     paidOnline: false,
   });
 
   const [profile, setProfile] = useState<UserProfileDraft>({
-    name: 'Steve',
-    email: 'steve@korasalon.in',
-    dob: '1996-08-14',
-    gender: 'Male',
-    isBusiness: true,
-    gstin: '29ABCDE1234F1Z5',
-    businessName: 'Kora Creative Studio LLP',
+    name: '',
+    email: '',
+    dob: '',
+    gender: 'Undisclosed',
+    isBusiness: false,
+    gstin: '',
+    businessName: '',
   });
 
-  const [walletAdded, setWalletAdded] = useState(250);
-  const [walletBonus, setWalletBonus] = useState(500);
-  const [walletAutoApply, setWalletAutoApply] = useState(true);
-  const [walletTransactions, setWalletTransactions] = useState<WalletTx[]>(INITIAL_WALLET_TX);
-  const [supportTickets, setSupportTickets] = useState<SupportTicket[]>(INITIAL_SUPPORT_TICKETS);
+  const [walletAdded, setWalletAdded] = useState(0);
+  const [walletBonus, setWalletBonus] = useState(0);
+  const [walletAutoApply, setWalletAutoApply] = useState(false);
+  const [walletTransactions, setWalletTransactions] = useState<WalletTx[]>([]);
+  const [supportTickets, setSupportTickets] = useState<SupportTicket[]>([]);
   const [partnerOnboarding, setPartnerOnboarding] = useState<PartnerOnboardingState>(
     INITIAL_PARTNER_ONBOARDING
   );
@@ -231,6 +231,39 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     },
     []
   );
+
+  useEffect(() => {
+    let active = true;
+    const syncCustomerIdentity = async () => {
+      try {
+        const session = await loadCustomerAuthSession();
+        if (!active) return;
+        if (!session) {
+          setPhone('');
+          setUsernameState('');
+          setProfile({ name: '', email: '', dob: '', gender: 'Undisclosed', isBusiness: false, gstin: '', businessName: '' });
+          return;
+        }
+        setPhone((session.phone || '').replace(/^\\+91/, '').replace(/\\D/g, '').slice(-10));
+        const remoteProfile = await loadCustomerProfile();
+        if (!active) return;
+        setUsernameState(remoteProfile?.username || '');
+        if (remoteProfile?.display_name) {
+          setProfile((prev) => ({ ...prev, name: remoteProfile.display_name || '' }));
+        }
+      } catch {
+        // Keep the signed-out/empty state; never substitute demo identity data.
+      }
+    };
+    void syncCustomerIdentity();
+    const { data: { subscription } } = getMobileSupabase().auth.onAuthStateChange(() => {
+      void Promise.resolve().then(syncCustomerIdentity);
+    });
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
+  }, []);
 
   useEffect(() => {
     let mounted = true;
