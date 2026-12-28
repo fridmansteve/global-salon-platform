@@ -843,7 +843,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           description: 'Deaol salon appointment',
           currency: order.currency,
           key: order.razorpay_key_id,
-          amount: order.amount,
+          amount: String(order.amount),
           name: 'Deaol',
           order_id: order.razorpay_order_id,
           prefill: {
