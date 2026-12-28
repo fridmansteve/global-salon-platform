@@ -14,7 +14,14 @@ export async function saveCustomerUsername(rawUsername: string): Promise<string>
 
   const { data, error } = await supabase
     .from("profiles")
-    .upsert({ id: authData.user.id, username }, { onConflict: "id" })
+    .upsert(
+      {
+        id: authData.user.id,
+        username,
+        phone_e164: authData.user.phone ?? null,
+      },
+      { onConflict: "id" },
+    )
     .select("username")
     .single();
 
