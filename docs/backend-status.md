@@ -30,3 +30,9 @@
 - Added `loadCustomerProfile()` to the shared customer-profile adapter. It requires a valid Supabase Auth user, reads only that user's profile row through the authenticated client, and returns `null` when profile setup has not yet created a row.
 - Corrected the booking check-in adapter's eight-digit code regex so it validates eight numeric digits rather than a literal backslash/d sequence.
 - These changes are committed to the staging branch. They have not been typechecked or exercised against a signed-in test account; the complete customer app source is still not present in the repository.
+
+
+### Verified phone persisted on customer profile
+
+- Updated `saveCustomerUsername()` to persist the phone number returned by the authenticated Supabase user (`auth.user.phone`) alongside the username. The client does not accept a phone number from the username form, so this field is sourced from the verified auth identity rather than editable input.
+- The profile row remains protected by the existing self-only RLS policies and the unique phone constraint. This change is committed but has not been exercised with a live verified phone session.
