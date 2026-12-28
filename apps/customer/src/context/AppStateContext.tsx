@@ -49,6 +49,7 @@ export interface BookingDraft {
   salonId: string;
   branchId?: string;
   bookingRequestKey?: string;
+  bookingRequestFingerprint?: string;
   salonName: string;
   salonArea: string;
   selectedServiceIds: string[];
@@ -440,6 +441,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         ? prev.selectedServiceIds.filter((id) => id !== serviceId)
         : [...prev.selectedServiceIds, serviceId],
       bookingRequestKey: undefined,
+      bookingRequestFingerprint: undefined,
     }));
   }, []);
 
@@ -476,15 +478,15 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     if (!booking.branchId || !booking.staffId || !booking.startsAt || booking.selectedServiceIds.length === 0) {
       throw new Error("Complete your branch, services, stylist and appointment time first.");
     }
-    if (booking.bookingRequestKey) return booking.bookingRequestKey;
-    if (bookingKeyPromiseRef.current) return bookingKeyPromiseRef.current;
-
     const fingerprint = JSON.stringify({
       branchId: booking.branchId,
       serviceIds: [...booking.selectedServiceIds].sort(),
       staffId: booking.staffId,
       startsAt: booking.startsAt,
     });
+    if (booking.bookingRequestKey && booking.bookingRequestFingerprint === fingerprint) return booking.bookingRequestKey;
+    if (bookingKeyPromiseRef.current) return bookingKeyPromiseRef.current;
+
     const storageKey = 'deaol_booking_request_key';
     const request = (async () => {
       const storedRaw = await AsyncStorage.getItem(storageKey);
@@ -492,7 +494,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         try {
           const stored = JSON.parse(storedRaw) as { fingerprint?: string; key?: string };
           if (stored.fingerprint === fingerprint && stored.key) {
-            setBooking((prev) => prev.bookingRequestKey ? prev : ({ ...prev, bookingRequestKey: stored.key }));
+            setBooking((prev) => ({ ...prev, bookingRequestKey: stored.key, bookingRequestFingerprint: fingerprint }));
             return stored.key;
           }
         } catch {
@@ -501,7 +503,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       }
       const key = Crypto.randomUUID();
       await AsyncStorage.setItem(storageKey, JSON.stringify({ fingerprint, key }));
-      setBooking((prev) => prev.bookingRequestKey ? prev : ({ ...prev, bookingRequestKey: key }));
+      setBooking((prev) => ({ ...prev, bookingRequestKey: key, bookingRequestFingerprint: fingerprint }));
       return key;
     })();
     bookingKeyPromiseRef.current = request;
