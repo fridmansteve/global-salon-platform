@@ -1,9 +1,10 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { GlowBackground } from '../components/GlowBackground';
+import { useAppState } from '../context/AppStateContext';
 import type { RootStackParamList } from '../navigation/types';
 import { colors, fonts, radii, spacing, typography } from '../theme/tokens';
 
@@ -11,6 +12,27 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Payment'>;
 
 export function PaymentScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets();
+  const { completeBookingCheckout } = useAppState();
+  const [paying, setPaying] = useState(false);
+  const [paymentError, setPaymentError] = useState<string | null>(null);
+
+  const startCheckout = async () => {
+    if (paying) return;
+    setPaying(true);
+    setPaymentError(null);
+    try {
+      const result = await completeBookingCheckout('online');
+      if (!result.ok) {
+        setPaymentError(result.error || 'Secure checkout could not be completed.');
+        return;
+      }
+      navigation.replace('BookingConfirmation');
+    } catch (error) {
+      setPaymentError(error instanceof Error ? error.message : 'Secure checkout could not be completed.');
+    } finally {
+      setPaying(false);
+    }
+  };
 
   return (
     <GlowBackground variant="home">
@@ -52,7 +74,7 @@ export function PaymentScreen({ navigation }: Props) {
           <View style={styles.securityCard}>
             <MaterialIcons name="verified-user" size={18} color={colors.darkTertiary} />
             <Text style={styles.securityText}>
-              Secure Razorpay checkout is being connected. Payments are temporarily unavailable; no money will be charged from this screen.
+              Your appointment is reserved only after the server verifies your Razorpay payment. Your check-in OTP and QR pass are issued after confirmation.
             </Text>
           </View>
 
@@ -61,10 +83,15 @@ export function PaymentScreen({ navigation }: Props) {
 
         <View style={[styles.footer, { paddingBottom: Math.max(14, insets.bottom + 8) }]}>
           <View style={styles.footerActions}>
-            <View style={[styles.payBtn, { opacity: 0.55 }]}>
-              <MaterialIcons name="lock" size={16} color={colors.darkSurfaceContainerLowest} />
-              <Text style={styles.payBtnText}>Payments not available yet</Text>
-            </View>
+            <Pressable
+              onPress={() => { void startCheckout(); }}
+              disabled={paying}
+              style={[styles.payBtn, paying && { opacity: 0.65 }]}
+            >
+              <MaterialIcons name={paying ? 'sync' : 'lock'} size={16} color={colors.darkSurfaceContainerLowest} />
+              <Text style={styles.payBtnText}>{paying ? 'Securing your booking…' : 'Pay securely with Razorpay'}</Text>
+            </Pressable>
+            {paymentError ? <Text style={{ ...typography.bodySm, color: colors.darkError }}>{paymentError}</Text> : null}
             <Pressable onPress={() => navigation.goBack()} style={styles.salonPayBtn}>
               <Text style={styles.salonPayBtnText}>Back to booking review</Text>
             </Pressable>
