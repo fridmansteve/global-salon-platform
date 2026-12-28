@@ -46,6 +46,7 @@ export interface BookingDraft {
   checkInOtp: string;
   qrToken: string;
   salonId: string;
+  branchId?: string;
   salonName: string;
   salonArea: string;
   selectedServiceIds: string[];
@@ -83,6 +84,7 @@ interface AppStateContextValue {
   booking: BookingDraft;
   toggleBookingService: (serviceId: string) => void;
   setBookingSalon: (name: string, area?: string, salonId?: string) => void;
+  setBookingBranch: (branchId: string) => void;
   setBookingStylist: (name: string, staffId?: string) => void;
   setBookingDate: (label: string) => void;
   setBookingTime: (slot: string, startsAt?: string) => void;
@@ -444,6 +446,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     setBooking((prev) => ({
       ...prev,
       salonId: nextSalonId,
+      branchId: prev.salonId === nextSalonId ? prev.branchId : undefined,
       salonName,
       salonArea,
       // Never carry service IDs from a different salon into a new booking.
@@ -453,6 +456,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       startsAt: undefined,
       timeSlot: '',
     }));
+  }, []);
+
+  const setBookingBranch = useCallback((branchId: string) => {
+    setBooking((prev) => ({ ...prev, branchId }));
   }, []);
 
   const setBookingStylist = useCallback((stylistName: string, staffId?: string) => {
@@ -878,6 +885,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         booking,
         toggleBookingService,
         setBookingSalon,
+        setBookingBranch,
         setBookingStylist,
         setBookingDate,
         setBookingTime,
