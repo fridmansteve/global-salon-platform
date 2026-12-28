@@ -15,3 +15,11 @@
 - Added a case-insensitive unique index on `public.profiles.username` (excluding null values) in migration `20261228200000_profiles_case_insensitive_username_uniqueness.sql`; applied successfully to the new `global-salon-platform` Supabase project.
 - Added `packages/backend/src/customer-profile.ts` with `saveCustomerUsername()`. It requires an authenticated Supabase user, validates the username format, upserts only the caller's own profile row, and maps unique conflicts to a user-friendly error. Exported as `@deaol/backend/customer-profile`.
 - Not yet wired into the original UsernameSetup screen. The original screen still uses local state and hard-coded taken-name examples in the source archive. No live account/profile creation test or app build has been run.
+
+
+### Customer username screen integration (staged UI slice)
+
+- Added `apps/customer/src/screens/UsernameSetupScreen.tsx`, preserving the original collage/glow-sheet layout, controls, suggestions, and navigation destination while replacing the hard-coded taken-username check with the Supabase profile adapter.
+- The screen validates the username format locally, then persists through `saveCustomerUsername()` before continuing. Duplicate-name conflicts are returned from the database and displayed in the existing status area; the UI no longer falsely claims that a username is globally available before the server accepts it.
+- Added `expo-secure-store` to the customer workspace dependencies because the shared mobile Supabase client persists sessions with SecureStore.
+- This is a staged file only: the remaining original customer source/assets have not been imported, and the full app has not been installed, typechecked, or run. No live account test has been performed.
