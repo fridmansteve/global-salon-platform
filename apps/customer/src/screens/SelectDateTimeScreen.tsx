@@ -176,171 +176,87 @@ export function SelectDateTimeScreen({ navigation }: Props) {
               </Text>
             </View>
             <Pressable
-              onPress={() => navigation.navigate('SelectServices')}
+              onPress={() => navigation.navigate('SelectServices', { salonId: booking.salonId })}
               style={styles.editBtn}
             >
               <Text style={styles.editBtnText}>Edit</Text>
             </Pressable>
           </View>
 
-          {/* Choose Stylist 2x2 Grid */}
+          {/* Choose real bookable stylist */}
           <View style={styles.section}>
             <View style={styles.sectionHead}>
               <Text style={styles.sectionTitle}>Choose Stylist</Text>
-              <Text style={styles.sectionMeta}>Available today</Text>
+              <Text style={styles.sectionMeta}>{salonDetails?.staff.length ?? 0} bookable</Text>
             </View>
-
             <View style={styles.stylistGrid}>
-              {STYLIST_OPTIONS.map((stylist) => {
-                const active = booking.stylistName === stylist.fullName;
+              {(salonDetails?.staff ?? []).map((stylist) => {
+                const active = selectedStaffId === stylist.id;
                 return (
-                  <Pressable
-                    key={stylist.id}
-                    onPress={() => {
-                      setSlotError(null);
-                      if (booking.stylistName !== stylist.fullName) {
-                        void releaseCurrentSlotHold();
-                        setBookingStylist(stylist.fullName);
-                      }
-                    }}
-                    style={[
-                      styles.stylistCard,
-                      active && styles.stylistCardActive,
-                    ]}
-                  >
-                    {stylist.avatarUri ? (
-                      <Image source={stylist.avatarUri} style={styles.stylistAvatar} />
-                    ) : (
-                      <View style={styles.anyAvatar}>
-                        <MaterialIcons name="auto-awesome" size={20} color={colors.darkPrimary} />
-                      </View>
-                    )}
+                  <Pressable key={stylist.id} onPress={() => {
+                    setSelectedStaffId(stylist.id);
+                    setBookingStylist(stylist.display_name);
+                    setBookingTime('');
+                    setSlotError(null);
+                  }} style={[styles.stylistCard, active && styles.stylistCardActive]}>
+                    <View style={styles.anyAvatar}>
+                      <MaterialIcons name="person" size={20} color={colors.darkPrimary} />
+                    </View>
                     <View style={{ flex: 1 }}>
-                      <Text style={styles.stylistName} numberOfLines={1}>
-                        {stylist.shortName}
-                      </Text>
-                      <Text
-                        style={[
-                          styles.stylistMeta,
-                          stylist.highlight && { color: colors.darkPrimary },
-                        ]}
-                        numberOfLines={1}
-                      >
-                        {stylist.meta}
-                      </Text>
+                      <Text style={styles.stylistName} numberOfLines={1}>{stylist.display_name}</Text>
+                      <Text style={styles.stylistMeta} numberOfLines={1}>{active ? 'Selected stylist' : 'Available stylist'}</Text>
                     </View>
                   </Pressable>
                 );
               })}
             </View>
+            {!loading && salonDetails?.staff.length === 0 ? <Text style={styles.serviceMeta}>No bookable stylists are listed for this salon yet.</Text> : null}
           </View>
 
-          {/* Date Strip */}
+          {/* Live date selection */}
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>December 2026</Text>
+            <Text style={styles.sectionTitle}>Choose Date</Text>
             <View style={styles.dateRow}>
-              {DATE_OPTIONS.map((d) => {
-                const active = booking.dateLabel === d.label;
+              {dates.map((d) => (
+                <Pressable key={d.iso} onPress={() => {
+                  setSelectedDate(d.iso);
+                  setBookingDate(d.iso);
+                  setBookingTime('');
+                  setSlotError(null);
+                }} style={[styles.dateChip, selectedDate === d.iso && styles.dateChipActive]}>
+                  <Text style={[styles.dateDay, selectedDate === d.iso && styles.dateTextActive]}>{d.day}</Text>
+                  <Text style={[styles.dateNum, selectedDate === d.iso && styles.dateTextActive]}>{d.num}</Text>
+                </Pressable>
+              ))}
+            </View>
+          </View>
+
+          {slotError ? (
+            <View style={styles.errorBanner}>
+              <MaterialIcons name="error-outline" size={16} color={colors.darkError} />
+              <Text style={styles.errorBannerText}>{slotError}</Text>
+            </View>
+          ) : null}
+
+          {/* Supabase availability snapshot */}
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Available Times</Text>
+            {loading ? <Text style={styles.serviceMeta}>Checking live availability…</Text> : null}
+            {!loading && availability.length === 0 ? <Text style={styles.serviceMeta}>No available times for this date and stylist. Try another date or stylist.</Text> : null}
+            <View style={styles.slotGrid}>
+              {availability.map((slot) => {
+                const time = formatSlot(slot.starts_at);
+                const active = booking.timeSlot === time;
                 return (
-                  <Pressable
-                    key={d.id}
-                    onPress={() => {
-                      setSlotError(null);
-                      if (booking.dateLabel !== d.label) {
-                        void releaseCurrentSlotHold();
-                        setBookingDate(d.label);
-                      }
-                    }}
-                    style={[styles.dateChip, active && styles.dateChipActive]}
-                  >
-                    <Text style={[styles.dateDay, active && styles.dateTextActive]}>{d.day}</Text>
-                    <Text style={[styles.dateNum, active && styles.dateTextActive]}>{d.num}</Text>
+                  <Pressable key={slot.staff_id + slot.starts_at} disabled={loading} onPress={() => {
+                    setBookingTime(time);
+                    setSlotError(null);
+                  }} style={[styles.slotBtn, active && styles.slotBtnActive]}>
+                    <Text style={[styles.slotText, active && styles.slotTextActive]}>{time}</Text>
                   </Pressable>
                 );
               })}
             </View>
-          </View>
-
-          {/* 2-Minute Hold Status / Conflict Banner */}
-          {isMyCurrentHold ? (
-            <View style={styles.holdBanner}>
-              <MaterialIcons name="lock-clock" size={16} color={colors.darkTertiary} />
-              <Text style={styles.holdBannerText}>
-                {booking.timeSlot} locked for you ·{' '}
-                <Text style={styles.holdBannerStrong}>{formatCountdown(holdSecondsLeft)}</Text> left to pay
-              </Text>
-              <Pressable onPress={() => void releaseCurrentSlotHold()} hitSlop={8}>
-                <Text style={styles.holdReleaseLink}>Release</Text>
-              </Pressable>
-            </View>
-          ) : null}
-
-          {slotError || slotHoldExpiredNotice ? (
-            <View style={styles.errorBanner}>
-              <MaterialIcons name="error-outline" size={16} color={colors.darkError} />
-              <Text style={styles.errorBannerText}>{slotError || slotHoldExpiredNotice}</Text>
-            </View>
-          ) : null}
-
-          {/* Time Slot Groups */}
-          <View style={{ gap: 14 }}>
-            {TIME_SLOT_GROUPS.map((group) => (
-              <View key={group.label} style={styles.slotGroup}>
-                <Text style={styles.slotGroupLabel}>{group.label}</Text>
-                <View style={styles.slotGrid}>
-                  {group.slots.map((slot) => {
-                    const status = getSlotStatus(slot.time);
-                    const lockedByOther = status.state === 'held_other';
-                    const bookedByOther = status.state === 'booked';
-                    const disabled = slot.disabled || lockedByOther || bookedByOther;
-                    const active =
-                      !disabled &&
-                      (status.state === 'mine' ||
-                        (isMyCurrentHold && booking.timeSlot === slot.time));
-                    const isBusy = holdingSlot === slot.time;
-
-                    return (
-                      <Pressable
-                        key={slot.time}
-                        disabled={disabled || Boolean(holdingSlot)}
-                        onPress={() => {
-                          void handleSelectSlot(slot.time);
-                        }}
-                        style={[
-                          styles.slotBtn,
-                          slot.disabled && styles.slotBtnDisabled,
-                          bookedByOther && styles.slotBtnDisabled,
-                          lockedByOther && styles.slotBtnHeldOther,
-                          active && styles.slotBtnActive,
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.slotText,
-                            (slot.disabled || bookedByOther) && styles.slotTextDisabled,
-                            lockedByOther && styles.slotTextHeldOther,
-                            active && styles.slotTextActive,
-                          ]}
-                        >
-                          {isBusy ? 'Locking...' : slot.time}
-                        </Text>
-                        {lockedByOther ? (
-                          <Text style={styles.slotSubHeld}>
-                            Held · {formatCountdown(status.secondsLeft)}
-                          </Text>
-                        ) : bookedByOther ? (
-                          <Text style={styles.slotSubBooked}>Booked</Text>
-                        ) : active && isMyCurrentHold ? (
-                          <Text style={styles.slotSubMine}>
-                            Held · {formatCountdown(holdSecondsLeft)}
-                          </Text>
-                        ) : null}
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              </View>
-            ))}
           </View>
 
           {/* Applied Offer Card */}
@@ -374,24 +290,22 @@ export function SelectDateTimeScreen({ navigation }: Props) {
         >
           <View>
             <Text style={styles.footerMeta}>
-              {isMyCurrentHold
-                ? `Held for you · ${formatCountdown(holdSecondsLeft)}`
-                : 'Tap a slot to hold (2m)'}
+              {loading ? 'Checking availability…' : 'Live availability · confirmed at booking'}
             </Text>
             <Text style={styles.footerSlot}>
-              {booking.dateLabel} · {booking.timeSlot}
+              {selectedDate} · {booking.timeSlot || 'Choose a time'}
             </Text>
           </View>
 
           <Pressable
-            disabled={Boolean(holdingSlot)}
+            disabled={loading || !booking.timeSlot || !selectedStaffId}
             onPress={() => {
               void handleContinueToReview();
             }}
             style={[styles.ctaBtn, Boolean(holdingSlot) && { opacity: 0.7 }]}
           >
             <Text style={styles.ctaText}>
-              {holdingSlot ? 'Locking...' : 'Review Booking'}
+              {loading ? 'Checking…' : 'Review Booking'}
             </Text>
             <MaterialIcons
               name="arrow-forward"
