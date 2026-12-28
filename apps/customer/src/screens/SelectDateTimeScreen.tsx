@@ -215,23 +215,13 @@ export function SelectDateTimeScreen({ navigation }: Props) {
             </View>
           </View>
 
-          {/* Applied Offer Card */}
           <View style={styles.offerCard}>
             <View style={{ flex: 1, gap: 2 }}>
-              <Text style={styles.offerTitle}>
-                {booking.couponApplied
-                  ? `GLOW20 applied (-${formatINR(bookingDiscount)})`
-                  : 'GLOW20 available at review'}
-              </Text>
-              <Text style={styles.offerSub}>
-                Pay Now (extra 10% off) or at Salon
-              </Text>
+              <Text style={styles.offerTitle}>Live salon pricing</Text>
+              <Text style={styles.offerSub}>Any eligible promotion is validated by the booking service.</Text>
             </View>
             <View style={styles.offerPriceCol}>
               <Text style={styles.offerFinal}>{formatINR(selectedServices.reduce((sum, s) => sum + Number(s.price_minor) / 100, 0))}</Text>
-              {booking.couponApplied && (
-                <Text style={styles.offerStrike}>{formatINR(bookingSubtotal)}</Text>
-              )}
             </View>
           </View>
         </ScrollView>
@@ -257,7 +247,7 @@ export function SelectDateTimeScreen({ navigation }: Props) {
             onPress={() => {
               void handleContinueToReview();
             }}
-            style={[styles.ctaBtn, Boolean(holdingSlot) && { opacity: 0.7 }]}
+            style={[styles.ctaBtn, (loading || !booking.timeSlot || !selectedStaffId) && { opacity: 0.5 }]}
           >
             <Text style={styles.ctaText}>
               {loading ? 'Checking…' : 'Review Booking'}
