@@ -36,3 +36,14 @@
 
 - Updated `saveCustomerUsername()` to persist the phone number returned by the authenticated Supabase user (`auth.user.phone`) alongside the username. The client does not accept a phone number from the username form, so this field is sourced from the verified auth identity rather than editable input.
 - The profile row remains protected by the existing self-only RLS policies and the unique phone constraint. This change is committed but has not been exercised with a live verified phone session.
+
+
+### Customer source import and profile editing migration
+
+- Imported the archived customer app source tree, original screen/navigation files, UI components, data modules, theme, and assets into `apps/customer` on `chore/platform-foundation`. The original ZIP remains on `main`. A temporary GitHub Actions workflow performed the extraction and removed itself from `main`; its run completed successfully.
+- Preserved the staged Supabase `LoginOtpScreen` and `UsernameSetupScreen` during import. The app's original visual assets and navigation structure were retained.
+- Added `updateCustomerDisplayName()` to `packages/backend/src/customer-profile.ts`. It obtains the user from Supabase Auth, validates the display name, and upserts only the caller's own `profiles` row through the authenticated Supabase client.
+- Connected `EditProfileScreen` to `loadCustomerProfile()` and `updateCustomerDisplayName()`. The display name is now loaded from and saved to Supabase. Other fields shown on that screen (email, DOB, gender, GSTIN, business name, and photo) are not in the current customer profile schema and are not represented as server-persisted; the screen explicitly tells the user those preferences remain device-local.
+- Inspected the live `public.profiles` schema and confirmed the required `display_name`, `phone_e164`, and `username` columns, self-only SELECT/INSERT/UPDATE RLS policies, and case-insensitive username uniqueness index are present.
+- Security advisor currently reports one warning: leaked-password protection is disabled. This is not a blocker specific to phone OTP, but should be reviewed before enabling password-based authentication.
+- No authenticated customer profile update has been exercised with a real test user. No app typecheck, Expo build, or end-to-end test has been run. Legacy Firebase Auth/Firestore imports remain in the customer source and are still used by other screens and booking/profile state; the app is not yet fully migrated to Supabase.
