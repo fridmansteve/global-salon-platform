@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Image,
   Pressable,
@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
+import { loadCustomerProfile, updateCustomerDisplayName } from '@deaol/backend/customer-profile';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { BottomNavDock, type DockTab } from '../components/BottomNavDock';
@@ -42,6 +43,21 @@ export function EditProfileScreen({ navigation }: Props) {
   const [gstin, setGstin] = useState(profile.gstin);
   const [businessName, setBusinessName] = useState(profile.businessName);
   const [savedBanner, setSavedBanner] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    loadCustomerProfile()
+      .then((remote) => {
+        if (!active || !remote) return;
+        if (remote.display_name) setName(remote.display_name);
+      })
+      .catch((error: unknown) => {
+        if (active) setLoadError(error instanceof Error ? error.message : 'Could not load your profile.');
+      });
+    return () => { active = false; };
+  }, []);
 
   const formattedPhone = useMemo(() => {
     const digits = phone.replace(/\D/g, '').slice(-10);
@@ -54,20 +70,30 @@ export function EditProfileScreen({ navigation }: Props) {
   const cleanGstin = gstin.trim().toUpperCase();
   const gstinValid = GSTIN_REGEX.test(cleanGstin);
 
-  const handleSave = () => {
+  const handleSave = async () => {
     const trimmedName = name.trim() || profile.name;
     const trimmedEmail = email.trim() || profile.email;
     const trimmedDob = dob.trim() || profile.dob;
-    updateProfile({
-      name: trimmedName,
-      email: trimmedEmail,
-      dob: trimmedDob,
-      gender,
-      isBusiness,
-      gstin: cleanGstin,
-      businessName: businessName.trim(),
-    });
-    setSavedBanner('Profile, DOB, gender & GSTIN preferences saved.');
+    if (saving) return;
+    setSaving(true);
+    try {
+      const savedName = await updateCustomerDisplayName(trimmedName);
+      updateProfile({
+        name: savedName,
+        email: trimmedEmail,
+        dob: trimmedDob,
+        gender,
+        isBusiness,
+        gstin: cleanGstin,
+        businessName: businessName.trim(),
+      });
+      setName(savedName);
+      setSavedBanner('Your name is saved to your Deaol account. Other preferences are currently saved on this device only.');
+    } catch (error) {
+      setSavedBanner(error instanceof Error ? error.message : 'Could not save your profile. Please try again.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handlePhotoTap = () => {
@@ -102,7 +128,7 @@ export function EditProfileScreen({ navigation }: Props) {
             </Pressable>
             <Text style={styles.headerTitle}>Edit Profile</Text>
           </View>
-          <Pressable onPress={handleSave} style={styles.headerSaveBtn}>
+          <Pressable onPress={handleSave} disabled={saving} style={styles.headerSaveBtn}>
             <Text style={styles.headerSaveText}>Save</Text>
           </Pressable>
         </View>
@@ -115,11 +141,11 @@ export function EditProfileScreen({ navigation }: Props) {
             { paddingBottom: 112 + Math.max(0, insets.bottom) },
           ]}
         >
-          {savedBanner && (
+          {(savedBanner || loadError) && (
             <View style={styles.banner}>
               <View style={styles.bannerLeft}>
                 <MaterialIcons name="check-circle" size={18} color={colors.darkTertiary} />
-                <Text style={styles.bannerText}>{savedBanner}</Text>
+                <Text style={styles.bannerText}>{savedBanner || loadError}</Text>
               </View>
               <Pressable
                 onPress={() => navigation.navigate('Profile')}
@@ -322,9 +348,9 @@ export function EditProfileScreen({ navigation }: Props) {
           </View>
 
           {/* Primary Save CTA */}
-          <Pressable onPress={handleSave} style={styles.primaryCta}>
+          <Pressable onPress={handleSave} disabled={saving} style={styles.primaryCta}>
             <MaterialIcons name="check" size={18} color={colors.darkOnPrimary} />
-            <Text style={styles.primaryCtaText}>Save Profile Changes</Text>
+            <Text style={styles.primaryCtaText}>{saving ? 'Saving…' : 'Save Profile Changes'}</Text>
           </Pressable>
         </ScrollView>
 
