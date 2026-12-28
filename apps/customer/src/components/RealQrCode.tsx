@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import QRCode from 'qrcode';
 import Svg, { Rect } from 'react-native-svg';
+import { Text, View } from 'react-native';
 
 interface RealQrCodeProps {
   value: string;
@@ -16,8 +17,8 @@ export function RealQrCode({
   lightColor = '#FFFFFF',
 }: RealQrCodeProps) {
   const { modulesSize, rects } = useMemo(() => {
-    const safeVal = value && value.trim().length > 0 ? value.trim() : 'KORA:CHK:v1:KRA-849201:4829:atelier:local';
-    const qr = QRCode.create(safeVal, { errorCorrectionLevel: 'M' });
+    if (!value || value.trim().length === 0) return { modulesSize: size, rects: [] };
+    const qr = QRCode.create(value.trim(), { errorCorrectionLevel: 'M' });
     const count = qr.modules.size;
     const data = qr.modules.data;
     const quietZone = 2;
@@ -40,6 +41,10 @@ export function RealQrCode({
 
     return { modulesSize: size, rects: out };
   }, [value, size]);
+
+  if (!value || value.trim().length === 0) {
+    return <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center', backgroundColor: lightColor, borderRadius: 8, padding: 12 }}><Text style={{ color: darkColor, textAlign: 'center' }}>QR pass unavailable. Open Bookings to request a fresh check-in code.</Text></View>;
+  }
 
   return (
     <Svg width={modulesSize} height={modulesSize} viewBox={`0 0 ${modulesSize} ${modulesSize}`}>
