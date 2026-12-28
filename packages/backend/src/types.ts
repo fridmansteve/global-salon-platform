@@ -897,7 +897,7 @@ export type Database = {
       }
       issue_booking_checkin_code: {
         Args: { p_booking_id: string }
-        Returns: { booking_id: string; checkin_code: string; expires_at: string }[]
+        Returns: { booking_id: string; checkin_code: string; checkin_qr_token: string; expires_at: string }[]
       }
       verify_booking_checkin: {
         Args: { p_booking_id: string; p_code: string }
@@ -906,6 +906,14 @@ export type Database = {
           booking_status: Database["public"]["Enums"]["booking_status"]
           service_started_at: string | null
           attempts_remaining: number
+        }[]
+      }
+      verify_booking_checkin_qr: {
+        Args: { p_booking_id: string; p_qr_token: string }
+        Returns: {
+          booking_id: string
+          booking_status: Database["public"]["Enums"]["booking_status"]
+          service_started_at: string | null
         }[]
       }
       set_customer_favorite: {
