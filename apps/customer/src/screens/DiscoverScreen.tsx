@@ -104,7 +104,7 @@ export function DiscoverScreen({ navigation }: Props) {
     const areaPart = salon.address.includes(',')
       ? salon.address.split(',')[1].trim()
       : salon.address;
-    setBookingSalon(salon.name, areaPart);
+    setBookingSalon(salon.name, areaPart, salon.id);
     navigation.navigate('SalonDetails', { salonId: salon.id, salonName: salon.name });
   };
 
