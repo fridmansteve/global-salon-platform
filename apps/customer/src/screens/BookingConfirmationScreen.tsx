@@ -28,8 +28,13 @@ import {
 } from '../data/bookingData';
 import type { RootStackParamList } from '../navigation/types';
 import { colors, fonts, radii, spacing, typography } from '../theme/tokens';
+import { listCustomerBookings, type CustomerBookingRecord } from '@deaol/backend/catalog';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'BookingConfirmation' | 'BookingDetails'>;
+
+function formatBookingMoney(minor: number, currency = 'INR') {
+  return new Intl.NumberFormat('en-IN', { style: 'currency', currency, maximumFractionDigits: 2 }).format(minor / 100);
+}
 
 const RULES_BULLETS = [
   'Arrive 5 minutes before your reserved slot to retain priority seating.',
@@ -46,25 +51,27 @@ export function BookingConfirmationScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets();
   const {
     booking,
-    bookingTotalPayable,
-    toggleBookingAddon,
     setGuestName,
-    completeBookingCheckout,
   } = useAppState();
 
-  const [payMode, setPayMode] = useState<'now' | 'salon'>('now');
-  const [paidOnline, setPaidOnline] = useState(booking.paidOnline);
-  const [payingNow, setPayingNow] = useState(false);
-  const [payError, setPayError] = useState<string | null>(null);
   const [qrModalOpen, setQrModalOpen] = useState(false);
   const [editingGuest, setEditingGuest] = useState(false);
   const [guestDraft, setGuestDraft] = useState(booking.guestName);
 
+  const [confirmedRecord, setConfirmedRecord] = useState<CustomerBookingRecord | null>(null);
+
   useEffect(() => {
-    if (booking.paidOnline) {
-      setPaidOnline(true);
-    }
-  }, [booking.paidOnline]);
+    let active = true;
+    if (!booking.bookingId) return () => { active = false; };
+    void listCustomerBookings()
+      .then((records) => {
+        if (active) setConfirmedRecord(records.find((record) => record.id === booking.bookingId) ?? null);
+      })
+      .catch(() => {
+        if (active) setConfirmedRecord(null);
+      });
+    return () => { active = false; };
+  }, [booking.bookingId]);
 
   const checkScale = useRef(new Animated.Value(0.4)).current;
   const checkOpacity = useRef(new Animated.Value(0)).current;
@@ -86,19 +93,11 @@ export function BookingConfirmationScreen({ navigation }: Props) {
     ]).start();
   }, [checkOpacity, checkScale]);
 
-  const addonPrice = booking.addonAdded ? 249 : 0;
-  const baseTotal = bookingTotalPayable + addonPrice;
-  const payNowSave = Math.round(baseTotal * 0.1);
-  const payNowTotal = Math.max(0, baseTotal - payNowSave);
-
-  const selectedServices = BOOKING_SERVICES.filter((s) =>
-    booking.selectedServiceIds.includes(s.id)
-  );
-  const servicesLabel =
-    selectedServices.map((s) => s.shortName).join(', ') +
-    (booking.addonAdded ? ' + Head Massage' : '');
-
-  const ananya = STYLIST_OPTIONS[0];
+  const servicesLabel = confirmedRecord?.items.map((item) => item.service_name_snapshot).join(', ')
+    || `${booking.selectedServiceIds.length} service(s) selected`;
+  const stylistDisplayName = confirmedRecord?.stylist?.display_name || booking.stylistName || 'Your selected stylist';
+  const branchDisplay = [confirmedRecord?.branch?.locality, confirmedRecord?.branch?.city].filter(Boolean).join(', ')
+    || booking.salonArea;
 
   const handleSaveGuest = () => {
     const trimmed = guestDraft.trim();
@@ -107,7 +106,7 @@ export function BookingConfirmationScreen({ navigation }: Props) {
   };
 
   const openDirections = () => {
-    const query = encodeURIComponent(`${booking.salonName} ${booking.salonArea} Bengaluru`);
+    const query = encodeURIComponent(`${booking.salonName} ${branchDisplay} Bengaluru`);
     Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${query}`).catch(() => {});
   };
 
@@ -216,15 +215,15 @@ export function BookingConfirmationScreen({ navigation }: Props) {
           <View style={styles.card}>
             <Text style={styles.microLabel}>YOUR STYLIST</Text>
             <View style={styles.stylistRow}>
-              <Image source={ananya.avatarUri} style={styles.stylistAvatar} />
+              <View style={[styles.stylistAvatar, { alignItems: 'center', justifyContent: 'center' }]}><MaterialIcons name="person" size={24} color={colors.darkOnSurfaceVariant} /></View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.stylistName}>{booking.stylistName || 'Your selected stylist'}</Text>
-                <Text style={styles.stylistMeta}>Selected for your appointment</Text>
+                <Text style={styles.stylistName}>{stylistDisplayName}</Text>
+                <Text style={styles.stylistMeta}>Your selected stylist</Text>
               </View>
               <Pressable
                 onPress={() =>
                   navigation.navigate('StylistChat', {
-                    stylistName: booking.stylistName || 'Your stylist',
+                    stylistName: stylistDisplayName,
                     salonName: booking.salonName,
                     bookingId: booking.bookingId || booking.bookingCode,
                   })
@@ -240,18 +239,15 @@ export function BookingConfirmationScreen({ navigation }: Props) {
           {/* Booking Summary Card */}
           <View style={styles.card}>
             <View style={styles.summaryHead}>
-              <Image source={ATELIER_GALLERY[0]} style={styles.summaryThumb} />
+              <View style={[styles.summaryThumb, { alignItems: 'center', justifyContent: 'center' }]}><MaterialIcons name="storefront" size={22} color={colors.darkPrimary} /></View>
               <View style={{ flex: 1, gap: 2 }}>
                 <View style={styles.summaryNameRow}>
                   <Text style={styles.summarySalon} numberOfLines={1}>
                     {booking.salonName}
                   </Text>
-                  <View style={styles.sigMini}>
-                    <Text style={styles.sigMiniText}>Signature</Text>
-                  </View>
                 </View>
                 <Text style={styles.summaryAddr} numberOfLines={1}>
-                  742, 100ft Rd, {booking.salonArea}, Bengaluru
+                  {branchDisplay || 'Location details'}
                 </Text>
               </View>
             </View>
@@ -319,17 +315,11 @@ export function BookingConfirmationScreen({ navigation }: Props) {
 
             <View style={styles.summaryDivider} />
 
-            {/* Live Payable Total */}
+            {/* Server-priced amount from the confirmed booking record */}
             <View style={styles.summaryRow}>
-              <Text style={styles.fieldLabel}>
-                {paidOnline
-                  ? 'Paid Online'
-                  : payMode === 'now'
-                  ? 'Payable Now (10% Off)'
-                  : 'Payable at Salon'}
-              </Text>
+              <Text style={styles.fieldLabel}>Paid Online</Text>
               <Text style={styles.totalBold}>
-                {formatINR(paidOnline || payMode === 'now' ? payNowTotal : baseTotal)}
+                {confirmedRecord ? formatBookingMoney(confirmedRecord.total_minor, confirmedRecord.currency) : 'Payment verified'}
               </Text>
             </View>
           </View>
@@ -347,39 +337,6 @@ export function BookingConfirmationScreen({ navigation }: Props) {
               <MaterialIcons name="help-outline" size={18} color={colors.darkPrimary} />
               <Text style={styles.quickBtnText}>Need Help</Text>
             </Pressable>
-          </View>
-
-          {/* Upsell Add-on Banner */}
-          <View style={styles.upsellCard}>
-            <Image source={HEAD_MASSAGE_ADDON_URI} style={styles.upsellImg} />
-            <View style={{ flex: 1, paddingRight: 8 }}>
-              <Text style={styles.upsellTitle}>Add Head Massage</Text>
-              <Text style={styles.upsellSub}>15-min aromatherapy add-on · ₹249</Text>
-            </View>
-            <Pressable
-              onPress={toggleBookingAddon}
-              style={[styles.upsellBtn, booking.addonAdded && styles.upsellBtnAdded]}
-            >
-              <Text
-                style={[styles.upsellBtnText, booking.addonAdded && styles.upsellBtnTextAdded]}
-              >
-                {booking.addonAdded ? 'Added ✓' : 'Add'}
-              </Text>
-            </Pressable>
-          </View>
-
-          {/* Cashback Banner */}
-          <View style={styles.cashbackCard}>
-            <SheenSweep width={360} />
-            <View style={styles.cashbackIconBox}>
-              <MaterialIcons name="savings" size={20} color={colors.darkPrimary} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.cashbackTitle}>Earn ₹75 Kora Cashback</Text>
-              <Text style={styles.cashbackSub}>
-                Your rewards will appear here when eligible.
-              </Text>
-            </View>
           </View>
 
           {/* Terms & Cancellation Policy */}
