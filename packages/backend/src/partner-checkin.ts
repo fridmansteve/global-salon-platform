@@ -1,4 +1,5 @@
 import { getMobileSupabase } from "./mobile";
+import { requestCustomerPhoneOtp, signOutCustomer, verifyCustomerPhoneOtp } from "./customer-auth";
 import {
   verifyBookingCheckin,
   verifyPartnerCheckinQrPayload,
@@ -21,6 +22,22 @@ export type PartnerCheckinBooking = {
   ends_at: string;
   service_started_at: string | null;
 };
+
+/** Sends the shared Supabase SMS OTP; salon membership is checked after verification. */
+export async function requestPartnerPhoneOtp(indianTenDigitPhone: string): Promise<void> {
+  await requestCustomerPhoneOtp(indianTenDigitPhone);
+}
+
+/** Verifies SMS OTP and refuses access unless the account has an active salon membership. */
+export async function verifyPartnerPhoneOtp(indianTenDigitPhone: string, code: string): Promise<PartnerSalonMembership[]> {
+  await verifyCustomerPhoneOtp(indianTenDigitPhone, code);
+  const memberships = await listPartnerSalonMemberships();
+  if (!memberships.length) {
+    await signOutCustomer();
+    throw new Error("This phone number is not linked to an active Deaol salon partner account.");
+  }
+  return memberships;
+}
 
 /** Returns only active salon memberships belonging to the authenticated user. */
 export async function listPartnerSalonMemberships(): Promise<PartnerSalonMembership[]> {
