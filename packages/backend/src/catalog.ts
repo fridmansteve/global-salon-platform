@@ -265,16 +265,19 @@ export async function verifyBookingCheckin(input: {
  * remain subject to the project's public-read RLS policies.
  */
 export async function getSalonDetails(slug: string) {
-  const normalizedSlug = slug.trim().toLowerCase();
-  if (!normalizedSlug) throw new Error("A salon slug is required.");
+  const normalizedIdentifier = slug.trim().toLowerCase();
+  if (!normalizedIdentifier) throw new Error("A salon ID or slug is required.");
 
   const supabase = getMobileSupabase();
-  const { data: salon, error: salonError } = await supabase
+  const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(normalizedIdentifier);
+  let salonQuery = supabase
     .from("salons")
     .select("id, display_name, slug, description, default_currency, country_code")
-    .eq("slug", normalizedSlug)
-    .eq("status", "active")
-    .maybeSingle();
+    .eq("status", "active");
+  salonQuery = isUuid
+    ? salonQuery.eq("id", normalizedIdentifier)
+    : salonQuery.eq("slug", normalizedIdentifier);
+  const { data: salon, error: salonError } = await salonQuery.maybeSingle();
 
   if (salonError) throw new Error(salonError.message);
   if (!salon) return null;
