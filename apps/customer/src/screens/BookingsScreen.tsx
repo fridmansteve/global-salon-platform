@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
+import { useFocusEffect } from "@react-navigation/native";
 import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
 import QRCode from "react-native-qrcode-svg";
@@ -34,7 +35,14 @@ export function BookingsScreen({ navigation }: Props) {
     catch (e) { setError(e instanceof Error ? e.message : "Could not load your bookings."); }
     finally { setLoading(false); setRefreshing(false); }
   }, []);
-  useEffect(() => { void load(); }, [load]);
+  // Re-fetch authoritative Supabase booking state whenever the customer returns
+  // to this screen, and periodically while it remains visible. This keeps
+  // cancellation, check-in and service timer status in sync across devices.
+  useFocusEffect(useCallback(() => {
+    void load();
+    const refreshTimer = setInterval(() => { void load(true); }, 30_000);
+    return () => clearInterval(refreshTimer);
+  }, [load]));
   const filtered = records.filter((b) => {
     if (tab === "cancelled") return b.status === "cancelled" || b.status === "expired";
     if (tab === "completed") return b.status === "completed" || b.status === "no_show";
