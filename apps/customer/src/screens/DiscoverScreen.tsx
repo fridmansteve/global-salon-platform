@@ -30,7 +30,7 @@ const GENDER_OPTIONS = ['Unisex', 'Women', 'Men'] as const;
 
 export function DiscoverScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets();
-  const { selectedArea, favoriteIds, toggleFavorite, setBookingSalon } = useAppState();
+  const { selectedArea, setBookingSalon } = useAppState();
 
   const [query, setQuery] = useState('');
   const [remoteSalons, setRemoteSalons] = useState<DiscoverSalon[]>([]);
@@ -83,14 +83,6 @@ export function DiscoverScreen({ navigation }: Props) {
   const [filterModalVisible, setFilterModalVisible] = useState(false);
   const [distanceFilter, setDistanceFilter] = useState<string>('Within 5 km');
   const [genderFilter, setGenderFilter] = useState<string>('Unisex');
-  const [localFavs, setLocalFavs] = useState<Record<string, boolean>>(() => {
-    const init: Record<string, boolean> = {};
-    for (const s of DISCOVER_SALONS) {
-      if (s.initialFavorite) init[s.id] = true;
-    }
-    return init;
-  });
-
   const isFav = (id: string) => remoteFavoriteIds.includes(id);
 
   const handleToggleFav = async (id: string) => {
