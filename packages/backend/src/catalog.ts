@@ -431,11 +431,19 @@ export async function listCustomerBookings(): Promise<CustomerBookingRecord[]> {
   const supabase = getMobileSupabase();
   const { data: bookings, error } = await supabase
     .from("bookings")
-    .select("id, salon_id, branch_id, staff_id, status, starts_at, ends_at, service_started_at, timezone, currency, subtotal_minor, discount_minor, tax_minor, total_minor, hold_expires_at, cancelled_at, cancellation_reason")
+    .select("*")
     .order("starts_at", { ascending: false })
     .limit(50);
   if (error) throw new Error(error.message);
-  const rows = bookings ?? [];
+  // The hosted schema includes service_started_at; the checked-in generated
+  // Supabase type snapshot predates that migration, so narrow the row shape here.
+  const rows = (bookings ?? []) as unknown as Array<{
+    id: string; salon_id: string; branch_id: string; staff_id: string | null; status: string;
+    starts_at: string; ends_at: string; service_started_at: string | null; timezone: string;
+    currency: string; subtotal_minor: number | string; discount_minor: number | string;
+    tax_minor: number | string; total_minor: number | string; hold_expires_at: string | null;
+    cancelled_at: string | null; cancellation_reason: string | null;
+  }>;
   if (rows.length === 0) return [];
 
   const salonIds = [...new Set(rows.map((row) => row.salon_id))];
